@@ -1,0 +1,978 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>nokey</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f5f4c'/%3E%3Cpath d='M16 20h32v20H31l-9 8v-8h-6z' fill='%23ffd35c'/%3E%3C/svg%3E">
+<style>:root { --page: #fbfaf6; --side: #f1efe7; --panel: #fff; --line: #e0dccf; --ink: #1d2320; --soft: #66706a; --accent: #0f6b55; --on: #fff; --mine: #e3efe9; --code: #f4f2ea; --bad: #a5281b; --warn: #8a5800; color-scheme: light; }
+:root.dark { --page: #141917; --side: #0f1312; --panel: #1c2321; --line: #303a36; --ink: #e9eeeb; --soft: #9aa7a1; --accent: #54c9a5; --on: #06231a; --mine: #1f3a32; --code: #10151300; --code: #0e1211; --bad: #ff9486; --warn: #f0c063; color-scheme: dark; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; display: flex; background: var(--page); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: var(--panel); border: 1px solid var(--line); border-radius: 9px; padding: 5px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); } button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--accent); color: var(--on); border-color: var(--accent); font-weight: 600; }
+button.plain { background: none; border-color: transparent; color: var(--soft); padding: 3px 8px; } button.plain:hover { color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; } #talk:focus-visible { outline: 0; }
+input, select, dialog textarea { background: var(--page); border: 1px solid var(--line); border-radius: 9px; padding: 7px 11px; min-width: 0; }
+h1, h2, h3, h4, p { margin: 0; } a { color: var(--accent); }
+.soft { color: var(--soft); } .bad { color: var(--bad); }
+
+aside { width: 250px; flex: none; background: var(--side); border-right: 1px solid var(--line); padding: 14px 10px 10px; display: flex; flex-direction: column; gap: 10px; }
+aside header { display: flex; align-items: center; gap: 9px; font-size: 18px; padding: 0 5px; } .wide { width: 100%; text-align: left; }
+#chats { flex: 1; overflow: auto; min-height: 0; } #chats div { display: flex; border-radius: 9px; } #chats div.now { background: var(--panel); box-shadow: 0 0 0 1px var(--line) inset; }
+#chats button { border: 0; background: none; } #chats button:first-child { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chats button:last-child { color: var(--soft); opacity: 0; padding: 5px 9px; } #chats div:hover button:last-child, #chats button:last-child:focus-visible { opacity: 1; }
+aside footer { display: flex; gap: 8px; } aside footer button { flex: 1; padding: 5px 6px; }
+#menu, #shade { display: none; }
+
+main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+#bar { display: flex; gap: 8px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line); } #picks { display: flex; gap: 8px; flex: 1; flex-wrap: wrap; align-items: center; }
+.pick { display: flex; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; } .pick button { border: 0; border-radius: 0; } .pick button:first-child { font-weight: 600; } .pick small { color: var(--soft); font-weight: 400; margin-left: 6px; }
+#talk { flex: 1; overflow: auto; padding: 22px 18px; }
+.turn { max-width: 780px; margin: 0 auto 22px; } .turn.many { max-width: none; display: grid; grid-template-columns: repeat(var(--n), minmax(290px, 1fr)); gap: 14px; overflow-x: auto; }
+.user { display: flex; flex-direction: column; align-items: flex-end; } .bubble { background: var(--mine); border-radius: 15px 15px 4px 15px; padding: 9px 15px; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere; }
+.under { display: flex; gap: 2px; align-items: center; color: var(--soft); font-size: 12.5px; flex-wrap: wrap; margin-top: 5px; } .under button { font-size: 12.5px; }
+.answer { min-width: 0; } .many .answer { background: var(--panel); border: 1px solid var(--line); border-radius: 13px; padding: 13px 16px; }
+.answer > header { display: flex; gap: 8px; align-items: baseline; margin-bottom: 6px; flex-wrap: wrap; } .answer > header small { color: var(--soft); }
+.text > * + * { margin-top: 11px; } .text { overflow-wrap: anywhere; } .text ul, .text ol { padding-left: 24px; margin-bottom: 0; } .text li + li { margin-top: 4px; } .text li > * { margin-top: 6px; }
+.text h2 { font-size: 21px; } .text h3 { font-size: 18px; } .text h4, .text h5, .text h6 { font-size: 16px; margin-bottom: 0; } .text blockquote { margin: 0; margin-top: 11px; border-left: 3px solid var(--line); padding-left: 13px; color: var(--soft); } .text hr { border: 0; border-top: 1px solid var(--line); }
+.text code { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--code); border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; } .text pre { margin: 0; padding: 11px 14px; overflow: auto; } .text pre code { background: none; border: 0; padding: 0; }
+.block { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; background: var(--code); } .block header { display: flex; align-items: center; justify-content: space-between; padding: 3px 6px 3px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--soft); }
+.block iframe { display: block; width: 100%; height: 480px; border: 0; background: #fff; } .table { overflow-x: auto; } table { border-collapse: collapse; } th, td { border: 1px solid var(--line); padding: 5px 11px; text-align: left; } th { background: var(--side); }
+details { color: var(--soft); font-size: 13.5px; margin-bottom: 9px; } details > div { white-space: pre-wrap; border-left: 2px solid var(--line); padding-left: 12px; margin-top: 5px; max-height: 240px; overflow: auto; } summary { cursor: pointer; }
+.pulse { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1s infinite alternate; } @keyframes pulse { to { opacity: .2; } }
+.welcome { max-width: 680px; margin: 9vh auto 0; text-align: center; } .welcome h1 { font-size: 31px; line-height: 1.25; margin-bottom: 9px; } .welcome .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 26px 0 22px; } .welcome .cards button { text-align: left; padding: 13px 16px; } .link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0; }
+
+#write { margin: 0 auto 14px; width: min(816px, calc(100% - 36px)); background: var(--panel); border: 1px solid var(--line); border-radius: 17px; padding: 9px 11px; } #write:focus-within { border-color: var(--accent); }
+#input { width: 100%; border: 0; outline: 0; background: none; resize: none; padding: 4px 6px; max-height: 38vh; display: block; } .tools { display: flex; align-items: center; gap: 8px; } #notice { flex: 1; font-size: 12px; color: var(--soft); text-align: center; line-height: 1.35; }
+#files { display: flex; gap: 7px; flex-wrap: wrap; } #files:not(:empty) { padding: 3px 3px 7px; } .file { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 9px; padding: 3px 9px; font-size: 13px; } .file img { height: 42px; border-radius: 5px; } .user img { max-width: 260px; max-height: 260px; border-radius: 11px; margin-bottom: 6px; }
+
+dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--ink); width: min(640px, 94vw); max-height: 86dvh; padding: 21px; } dialog::backdrop { background: #0007; } dialog h2 { font-size: 19px; } dialog .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; } dialog .row input, dialog .row select { flex: 1; }
+.service { border-top: 1px solid var(--line); padding: 13px 0; } .service:first-of-type { margin-top: 12px; } .service header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; } dialog textarea { width: 100%; margin-top: 7px; } dialog h3 { font-size: 15px; margin-top: 17px; } dialog .end { justify-content: flex-end; margin-top: 18px; }
+.models { max-height: 52dvh; overflow: auto; margin-top: 10px; } .models button { display: flex; width: 100%; border: 0; text-align: left; gap: 9px; align-items: baseline; } .models button:hover { background: var(--side); } .models small { color: var(--soft); margin-left: auto; white-space: nowrap; } #find { width: 100%; margin-top: 10px; }
+@media (max-width: 760px) { aside { position: fixed; inset: 0 auto 0 0; z-index: 5; transform: translateX(-102%); transition: transform .18s; } .open aside { transform: none; } .open #shade { display: block; position: fixed; inset: 0; background: #0007; z-index: 4; } #menu { display: block; } #bar { padding: 8px 10px; } #talk { padding: 16px 13px; } .welcome { margin-top: 3vh; } .welcome .cards { grid-template-columns: 1fr; } .turn.many { grid-template-columns: repeat(var(--n), 84vw); } #chats button:last-child { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<aside id="side"><header><svg viewBox="0 0 64 64" width="28"><rect width="64" height="64" rx="16" fill="#0f5f4c"/><path d="M16 20h32v20H31l-9 8v-8h-6z" fill="#ffd35c"/></svg><b>nokey</b></header>
+  <button id="new" class="wide"></button><div id="chats"></div>
+  <footer><button id="services"></button><button id="settings"></button></footer></aside>
+<div id="shade"></div>
+<main>
+  <header id="bar"><button id="menu" class="plain">☰</button><div id="picks"></div></header>
+  <div id="talk" tabindex="-1"></div>
+  <form id="write"><div id="files"></div><textarea id="input" rows="1"></textarea>
+    <div class="tools"><button type="button" id="attach" class="plain"></button><input type="file" id="file" multiple hidden><span id="notice"></span><button id="send" class="main"></button></div></form>
+</main>
+<dialog id="dialog"></dialog>
+<script type="module">// src/providers.js
+var providers = [
+  {
+    id: "google",
+    name: "Google AI Studio",
+    base: "https://generativelanguage.googleapis.com/v1beta/openai",
+    keyPage: "https://aistudio.google.com/apikey",
+    limit: ["Limits per model, shown in AI Studio", "每个模型有各自限额，在 AI Studio 查看"],
+    free: (id) => /^(models\/)?(gemini-.*flash|gemma-)/.test(id) && !/image|tts|live|audio|embedding/.test(id),
+    sees: (id) => /gemini|gemma-4/.test(id),
+    best: [/gemini-3\.8-flash$/, /gemini-3\.6-flash$/, /gemini-.*flash$/, /gemma/]
+  },
+  {
+    id: "groq",
+    name: "Groq",
+    base: "https://api.groq.com/openai/v1",
+    keyPage: "https://console.groq.com/keys",
+    limit: ["30 requests a minute, 1,000 a day; very fast", "每分钟 30 次，每天 1000 次；速度很快"],
+    free: (id) => !/whisper|guard|tts|orpheus/.test(id),
+    best: [/gpt-oss-120b/, /qwen/, /gpt-oss/]
+  },
+  {
+    id: "openrouter",
+    name: "OpenRouter",
+    base: "https://openrouter.ai/api/v1",
+    keyPage: "https://openrouter.ai/settings/keys",
+    limit: ["20 requests a minute, 50 a day", "每分钟 20 次，每天 50 次"],
+    free: (id) => /:free$/.test(id) && !/toolcall/.test(id),
+    best: [/glm-5/, /nemotron-3-ultra/, /intellect/, /:free$/]
+  },
+  {
+    id: "modelscope",
+    name: "ModelScope 魔搭",
+    base: "https://api-inference.modelscope.cn/v1",
+    keyPage: "https://modelscope.cn/my/myaccesstoken",
+    limit: ["2,000 requests a day; needs a phone number", "每天 2000 次；需要手机号"],
+    free: () => true,
+    sees: (id) => /VL|Qwen3\.[5-9]/.test(id),
+    best: [/DeepSeek-V4\.1/, /DeepSeek-V4-Pro/, /GLM-5/, /Qwen3\.8/]
+  },
+  {
+    id: "siliconflow",
+    name: "SiliconFlow 硅基流动",
+    base: "https://api.siliconflow.cn/v1",
+    keyPage: "https://cloud.siliconflow.cn/account/ak",
+    limit: ["The small models are free; needs a phone number", "小模型永久免费；需要手机号"],
+    free: (id) => /^(THUDM\/GLM-Z1-9B-0414|THUDM\/GLM-4-9B-0414|Qwen\/Qwen2\.5-7B-Instruct|Qwen\/Qwen3-8B|Qwen\/Qwen3\.5-4B|XingChenAGI\/Xing4\.0-29B|deepseek-ai\/DeepSeek-R1-0528-Qwen3-8B)$/.test(id),
+    best: [/Xing4/, /Qwen3-8B$/, /GLM-Z1/]
+  },
+  {
+    id: "cohere",
+    name: "Cohere",
+    base: "https://api.cohere.ai/compatibility/v1",
+    keyPage: "https://dashboard.cohere.com/api-keys",
+    limit: ["20 requests a minute, 1,000 a month", "每分钟 20 次，每月 1000 次"],
+    free: (id) => /^command-/.test(id),
+    sees: (id) => /vision/.test(id),
+    best: [/command-a-plus/, /command-a-0/]
+  },
+  {
+    id: "kilo",
+    name: "Kilo Gateway",
+    base: "https://api.kilo.ai/api/gateway",
+    keyless: true,
+    keyPage: "https://kilo.ai",
+    limit: ["200 requests an hour, no account", "每小时 200 次，无需账号"],
+    free: (id, model) => model?.isFree === true && !/toolcall/.test(id),
+    best: [/nemotron-3\.5-super/, /kilo-auto\/free/, /particle/, /flint/, /nemotron-3-ultra/]
+  }
+];
+var firstModels = [
+  ["nvidia/nemotron-3.5-super-vl:free", "Nemotron 3.5 Super VL", true],
+  ["kilo-auto/free", "Auto Free", false],
+  ["particle-ai/particle-1:free", "Particle-1", true],
+  ["recursive/flint-v1.1:free", "Flint 1.1", false]
+].map(([id, name, sees]) => ({ provider: "kilo", id, name, sees }));
+var plainName = (id) => id.replace(/^models\//, "").replace(/^~?[^/]+\//, "").replace(/:free$|-free$/, "");
+function readModels(provider, answer) {
+  const list2 = Array.isArray(answer) ? answer : answer.data || answer.models || [];
+  return list2.map((m) => ({ ...m, id: m.id || m.name })).filter((m) => m.id && provider.free(m.id, m)).map((m) => ({
+    provider: provider.id,
+    id: m.id,
+    name: m.name && m.name !== m.id ? m.name.replace(/^[^:]+: /, "").replace(/ \(free\)$/, "") : plainName(m.id),
+    sees: (m.architecture?.input_modalities || []).includes("image") || Boolean(provider.sees?.(m.id))
+  }));
+}
+function autoOrder(services, models2, needsSight) {
+  const ranked = services.map((s) => {
+    const mine = models2.filter((m) => m.provider === s.id && (!needsSight || m.sees));
+    const place = (m) => {
+      const i = (s.best || []).findIndex((r) => r.test(m.id));
+      return i < 0 ? 99 : i;
+    };
+    return mine.sort((a, b) => place(a) - place(b));
+  });
+  const order = [];
+  for (let i = 0; i < 4; i++) for (const list2 of ranked) if (list2[i]) order.push(list2[i]);
+  return order;
+}
+
+// src/api.js
+var ServiceError = class extends Error {
+  constructor(message, status, wait) {
+    super(message);
+    this.status = status;
+    this.wait = wait;
+  }
+};
+function waitTime(response) {
+  const seconds = Number(response.headers.get("retry-after"));
+  return seconds > 0 ? seconds * 1e3 : response.status === 429 ? 6e4 : 0;
+}
+async function failure(response) {
+  let text = await response.text();
+  try {
+    const body = JSON.parse(text);
+    const e = (Array.isArray(body) ? body[0] : body).error ?? body;
+    text = typeof e === "string" ? e : typeof e.metadata?.raw === "string" && e.metadata.raw || e.message || text;
+  } catch {
+  }
+  return new ServiceError(`${response.status} ${text}`.slice(0, 400), response.status, waitTime(response));
+}
+var headers = (key) => ({ "Content-Type": "application/json", ...key ? { Authorization: `Bearer ${key}` } : {} });
+async function listModels(service2, key) {
+  const response = await fetch(`${service2.base}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
+  if (!response.ok) throw await failure(response);
+  return response.json();
+}
+async function* events(body) {
+  const reader = body.getReader(), decoder = new TextDecoder();
+  let rest = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    rest += done ? decoder.decode() : decoder.decode(value, { stream: true });
+    const lines = rest.split(/\r?\n/);
+    rest = done ? "" : lines.pop();
+    for (const line of lines) if (line.startsWith("data:")) yield line.slice(5).trim();
+    if (done) return;
+  }
+}
+async function chat(service2, key, model, messages, signal, patience, onText) {
+  const silence = new AbortController();
+  let timer;
+  const heard = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => silence.abort(), patience);
+  };
+  heard();
+  try {
+    return await read(service2, key, model, messages, AbortSignal.any([signal, silence.signal]), (...piece) => {
+      heard();
+      onText(...piece);
+    });
+  } catch (error) {
+    if (silence.signal.aborted && !signal.aborted) throw new ServiceError(`no answer for ${patience / 1e3} seconds`, 504, 0);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function read(service2, key, model, messages, signal, onText) {
+  const response = await fetch(`${service2.base}/chat/completions`, { method: "POST", signal, headers: headers(key), body: JSON.stringify({ model, messages, stream: true }) });
+  if (!response.ok) throw await failure(response);
+  let reason = "", any = false;
+  for await (const data of events(response.body)) {
+    if (data === "[DONE]") break;
+    let piece;
+    try {
+      piece = JSON.parse(data);
+    } catch {
+      continue;
+    }
+    if (piece.error) throw new ServiceError(piece.error.message || "the service stopped", Number(piece.error.code) || 500, 0);
+    const choice = piece.choices?.[0];
+    if (!choice) continue;
+    const thought = choice.delta?.reasoning ?? choice.delta?.reasoning_content ?? "", text = choice.delta?.content ?? "";
+    if (text) any = true;
+    if (text || thought) onText(text, thought);
+    reason = choice.finish_reason || reason;
+  }
+  if (!any) throw new ServiceError("empty answer", 502, 0);
+  return reason;
+}
+
+// src/markdown.js
+function make(tag, ...children) {
+  const e = document.createElement(tag);
+  e.append(...children);
+  return e;
+}
+var INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([^_]+?)__|\*([^*\s][^*]*?)\*|~~([\s\S]+?)~~|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"。，；：！？、）])/g;
+function inline(text) {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(INLINE)) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    last = m.index + m[0].length;
+    if (m[2] !== void 0) out.push(make("code", m[2].replace(/^ (.*) $/, "$1")));
+    else if (m[3] ?? m[4]) out.push(make("strong", ...inline(m[3] ?? m[4])));
+    else if (m[5]) out.push(make("em", ...inline(m[5])));
+    else if (m[6]) out.push(make("del", ...inline(m[6])));
+    else {
+      const a = make("a", ...m[7] ? inline(m[7]) : [m[9]]);
+      a.href = m[8] || m[9];
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      out.push(a);
+    }
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+var cells = (line) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((c) => c.trim().replaceAll("\\|", "|"));
+var ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
+function list(lines) {
+  const first = lines[0].match(ITEM), ordered = /\d/.test(first[2]), root = make(ordered ? "ol" : "ul"), depth = first[1].length;
+  if (ordered) root.start = parseInt(first[2]);
+  let item = null;
+  for (const line of lines) {
+    const m = line.match(ITEM);
+    if (m && m[1].length <= depth + 1) item = [m[3]], root.append(Object.assign(make("li"), { source: item }));
+    else item.push(line.slice(Math.min(line.length - line.trimStart().length, depth + 2)));
+  }
+  for (const li of root.children) {
+    const blocks = markdown(li.source.join("\n"));
+    const only = blocks[0]?.tagName === "P" ? [...blocks[0].childNodes] : blocks.slice(0, 1);
+    li.append(...only, ...blocks.slice(1));
+  }
+  return root;
+}
+var codeBlock = (language, code) => make("pre", make("code", code));
+function setCodeBlock(maker) {
+  codeBlock = maker;
+}
+function markdown(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n"), out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) {
+      i++;
+      continue;
+    }
+    const fence = line.match(/^\s*(```+|~~~+)\s*([\w+#.-]*)/);
+    if (fence) {
+      const code = [], indent = line.length - line.trimStart().length;
+      i++;
+      while (i < lines.length && !(lines[i].trim().startsWith(fence[1]) && !lines[i].trim().replaceAll(fence[1][0], ""))) code.push(lines[i++].replace(new RegExp(`^\\s{0,${indent}}`), ""));
+      out.push(codeBlock(fence[2].toLowerCase(), code.join("\n"), i < lines.length));
+      i++;
+      continue;
+    }
+    const heading = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if (heading) {
+      out.push(make(`h${Math.min(heading[1].length + 1, 6)}`, ...inline(heading[2])));
+      i++;
+      continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) {
+      out.push(make("hr"));
+      i++;
+      continue;
+    }
+    if (/^\s*>/.test(line)) {
+      const quote = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) quote.push(lines[i++].replace(/^\s*>\s?/, ""));
+      out.push(make("blockquote", ...markdown(quote.join("\n"))));
+      continue;
+    }
+    if (line.includes("|") && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[i + 1] || "") && lines[i + 1].includes("-")) {
+      const head = cells(line), body = [];
+      i += 2;
+      while (i < lines.length && lines[i].includes("|")) body.push(cells(lines[i++]));
+      const table = make("table", make("thead", make("tr", ...head.map((c) => make("th", ...inline(c))))), make("tbody", ...body.map((r) => make("tr", ...head.map((_, k) => make("td", ...inline(r[k] || "")))))));
+      const box = make("div", table);
+      box.className = "table";
+      out.push(box);
+      continue;
+    }
+    if (ITEM.test(line)) {
+      const items = [];
+      while (i < lines.length && (ITEM.test(lines[i]) || /^\s{2,}\S/.test(lines[i]) || !lines[i].trim() && /^(\s{2,}\S|\s*([-*+]|\d+[.)])\s)/.test(lines[i + 1] || ""))) items.push(lines[i++]);
+      out.push(list(items));
+      continue;
+    }
+    const paragraph = [];
+    while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|>|#{1,6}\s)/.test(lines[i]) && !(paragraph.length && ITEM.test(lines[i]))) paragraph.push(lines[i++]);
+    const p = make("p");
+    paragraph.forEach((part, k) => {
+      if (k) p.append(make("br"));
+      p.append(...inline(part.trim()));
+    });
+    out.push(p);
+  }
+  return out;
+}
+
+// src/store.js
+var database;
+function open() {
+  return database ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open("nokey", 1);
+    request.onupgradeneeded = () => request.result.createObjectStore("chats", { keyPath: "id" });
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+async function run(mode, action) {
+  const store = (await open()).transaction("chats", mode).objectStore("chats"), request = action(store);
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+var chats = {
+  all: async () => (await run("readonly", (s) => s.getAll())).sort((a, b) => b.changed - a.changed),
+  save: (chat2) => run("readwrite", (s) => s.put(chat2)),
+  remove: (id) => run("readwrite", (s) => s.delete(id))
+};
+var defaults = { keys: {}, custom: null, picks: ["auto"], system: "", theme: "", language: "" };
+var settings = { ...defaults, ...JSON.parse(localStorage.nokey || "{}") };
+function saveSettings(change) {
+  Object.assign(settings, change);
+  localStorage.nokey = JSON.stringify(settings);
+}
+
+// src/text.js
+var words = {
+  newChat: ["New chat", "新对话"],
+  services: ["Free services", "免费服务"],
+  settings: ["Settings", "设置"],
+  hello: ["Ask anything. No account, no key.", "直接问，不用注册，不用 key。"],
+  start: ["You are using free models through Kilo Gateway, without an account.", "现在通过 Kilo Gateway 匿名使用免费模型。"],
+  addKeys: ["Add your own free keys for more and better models", "填入自己的免费 key，用上更多更好的模型"],
+  privacy: ["Free services may keep what you write and train on it. Do not send anything private.", "免费服务可能会保存你的内容并用于训练，请不要发送隐私信息。"],
+  message: ["Message", "输入消息"],
+  send: ["Send", "发送"],
+  stop: ["Stop", "停止"],
+  attach: ["Attach a picture or text file", "添加图片或文本文件"],
+  auto: ["Auto", "自动"],
+  autoText: ["the best free model that answers now", "当前能用的最好的免费模型"],
+  compare: ["Compare", "对比"],
+  one: ["One model", "单个模型"],
+  addModel: ["Add model", "添加模型"],
+  removeModel: ["Remove this model", "移除这个模型"],
+  thinking: ["Thinking", "思考中"],
+  thought: ["Thoughts", "思考过程"],
+  copy: ["Copy", "复制"],
+  copied: ["Copied", "已复制"],
+  again: ["Again", "重新生成"],
+  edit: ["Edit", "编辑"],
+  run: ["Run", "运行"],
+  code: ["Code", "代码"],
+  busy: ["was busy, took the next one", "忙，已换下一个"],
+  noModel: ["No free model answers right now. Try again in a minute, or add a free key.", "当前没有可用的免费模型。请一分钟后再试，或填入一个免费 key。"],
+  noSight: ["None of the available models can see pictures. Add a Google AI Studio key.", "可用的模型都不能看图。请填入 Google AI Studio 的 key。"],
+  servicesText: ["Each key is free. It stays in this browser and goes only to its own service.", "这些 key 都可以免费申请，只保存在这个浏览器里，只发给对应的服务。"],
+  getKey: ["Get a free key", "免费获取 key"],
+  noKeyNeeded: ["No key needed", "不需要 key"],
+  paste: ["Paste the key", "粘贴 key"],
+  works: ["models ready", "个模型可用"],
+  checking: ["Checking…", "检查中…"],
+  custom: ["Your own server", "自己的服务"],
+  customText: ["Anything that speaks the OpenAI format and allows calls from a browser, for example Ollama or LM Studio.", "任何兼容 OpenAI 格式、允许浏览器访问的服务，例如 Ollama、LM Studio。"],
+  address: ["Address, for example http://localhost:11434/v1", "地址，例如 http://localhost:11434/v1"],
+  optionalKey: ["Key, if it needs one", "key（可不填）"],
+  save: ["Save", "保存"],
+  system: ["Instructions for every chat", "所有对话都遵循的要求"],
+  systemHint: ["For example: answer briefly.", "例如：回答简短一些。"],
+  look: ["Look", "外观"],
+  likeSystem: ["Like the system", "跟随系统"],
+  light: ["Light", "浅色"],
+  dark: ["Dark", "深色"],
+  language: ["Language", "语言"],
+  backup: ["Backup", "备份"],
+  exportAll: ["Save all chats to a file", "把全部对话存成文件"],
+  importAll: ["Load chats from a file", "从文件载入对话"],
+  notBackup: ["This is not a nokey backup.", "这不是 nokey 的备份文件。"],
+  close: ["Close", "关闭"],
+  remove: ["Delete", "删除"],
+  removeAsk: ["Delete this chat?", "删除这个对话？"],
+  cancel: ["Cancel", "取消"],
+  download: ["Save as Markdown", "存为 Markdown"],
+  tooBig: ["is larger than", "超过了"],
+  notText: ["is not a picture or a text file", "不是图片或文本文件"],
+  menu: ["Chats", "对话列表"],
+  find: ["Find a model", "查找模型"],
+  stopped: ["stopped", "已停止"],
+  cutOff: ["The answer reached the length limit of the model.", "回答达到了模型的长度上限。"],
+  sees: ["sees pictures", "能看图"]
+};
+var chinese = () => (settings.language || navigator.language).startsWith("zh");
+var t = (key) => words[key][chinese() ? 1 : 0];
+var pick = (pair) => pair[chinese() ? 1 : 0];
+var languageCode = () => chinese() ? "zh" : "en";
+var examples = () => chinese() ? ["用一个 HTML 文件写一个能玩的贪吃蛇", "把这句话翻译成地道的英文：这事儿不急，你先忙", "用小学生能懂的话解释为什么天是蓝的", "帮我列一份周末露营清单"] : ["Write a playable snake game in one HTML file", "Explain why the sky is blue to a ten-year-old", "Make this sound friendlier: “Send me the file today.”", "Plan a cheap weekend trip with a packing list"];
+
+// src/main.js
+var $ = (id) => document.getElementById(id);
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (key in node && key !== "style") node[key] = value;
+    else node.setAttribute(key, value);
+  }
+  node.append(...children.flat().filter((c) => c !== null && c !== void 0 && c !== false));
+  return node;
+}
+var PATIENCE_AUTO = 2e4;
+var PATIENCE = 9e4;
+var MOST_PICKS = 4;
+var IMAGE_SIDE = 1536;
+var TEXT_LIMIT = 2e5;
+var removed = /* @__PURE__ */ new Set();
+var all = [];
+var current = null;
+var files = [];
+var running = null;
+var models = /* @__PURE__ */ new Map([["kilo", firstModels]]);
+var problems = /* @__PURE__ */ new Map();
+var listed = /* @__PURE__ */ new Set();
+var resting = /* @__PURE__ */ new Map();
+var custom = () => settings.custom && { id: "custom", name: t("custom"), base: settings.custom.base, keyless: true, free: () => true, best: [] };
+var everyService = () => [...providers, custom()].filter(Boolean);
+var service = (id) => everyService().find((s) => s.id === id);
+var keyOf = (s) => (s.id === "custom" ? settings.custom.key : settings.keys[s.id]) || "";
+var usable = () => everyService().filter((s) => s.keyless || keyOf(s));
+var usableModels = () => usable().flatMap((s) => models.get(s.id) || []);
+var pickOf = (m) => `${m.provider}::${m.id}`;
+var modelOf = (p) => usableModels().find((m) => pickOf(m) === p);
+async function loadModels(s) {
+  try {
+    models.set(s.id, readModels(s, await listModels(s, keyOf(s))));
+    listed.add(s.id);
+    problems.delete(s.id);
+  } catch (error) {
+    problems.set(s.id, error.message);
+    if (!s.keyless) models.delete(s.id);
+  }
+  if (!running) drawPicks();
+}
+function content(turn) {
+  const texts = turn.files.filter((f) => f.kind === "text").map((f) => `File ${f.name}:
+\`\`\`
+${f.data}
+\`\`\``), text = [...texts, turn.text].filter(Boolean).join("\n\n");
+  const images = turn.files.filter((f) => f.kind === "image");
+  return images.length ? [{ type: "text", text }, ...images.map((f) => ({ type: "image_url", image_url: { url: f.data } }))] : text;
+}
+function history(turns, column) {
+  const messages = settings.system ? [{ role: "system", content: settings.system }] : [];
+  for (const turn of turns) {
+    if (turn.role === "user") messages.push({ role: "user", content: content(turn) });
+    else {
+      const a = turn.answers[column] || turn.answers[0];
+      if (a.text) messages.push({ role: "assistant", content: a.text });
+      else messages.pop();
+    }
+  }
+  return messages;
+}
+async function answerOne(answer, messages, sight, signal, changed) {
+  const auto = answer.pick === "auto", now = Date.now();
+  let options = auto ? autoOrder(usable(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
+  if (auto) {
+    const awake = options.filter((m) => (resting.get(pickOf(m)) || 0) < now);
+    options = awake.length ? awake : options;
+  }
+  if (!options.length) throw new Error(t(sight ? "noSight" : "noModel"));
+  let last;
+  for (const model of options) {
+    const s = service(model.provider), started = performance.now();
+    Object.assign(answer, { service: s.name, name: model.name, text: "", thought: "" });
+    changed();
+    try {
+      answer.reason = await chat(s, keyOf(s), model.id, messages, signal, auto ? PATIENCE_AUTO : PATIENCE, (text, thought) => {
+        answer.text += text;
+        answer.thought += thought;
+        answer.first ??= performance.now() - started;
+        changed();
+      });
+      answer.seconds = (performance.now() - started) / 1e3;
+      return;
+    } catch (error) {
+      if (signal.aborted) {
+        answer.stopped = true;
+        return;
+      }
+      last = error;
+      if (answer.text || !auto) throw error;
+      resting.set(pickOf(model), Date.now() + (error.wait || (error.status === 504 ? 6e5 : 3e4)));
+      answer.skipped.push(`${model.name} (${s.name}): ${error.message}`);
+    }
+  }
+  throw new Error(`${t("noModel")}
+${last.message}`);
+}
+async function respond() {
+  const turns = current.turns, sight = turns.some((x) => x.role === "user" && x.files.some((f) => f.kind === "image")), chat2 = current;
+  const turn = { role: "assistant", answers: settings.picks.map((p) => ({ pick: p, text: "", thought: "", skipped: [] })) };
+  const before = turns.slice();
+  turns.push(turn);
+  const mine = running = new AbortController(), signal = mine.signal;
+  drawTalk();
+  drawSend();
+  const views = [...$("talk").lastElementChild.querySelectorAll(".answer")];
+  await Promise.all(turn.answers.map(async (answer, i) => {
+    let waiting = false;
+    const changed = () => {
+      if (waiting) return;
+      waiting = true;
+      requestAnimationFrame(() => {
+        waiting = false;
+        if (chat2 === current) keepBottom(() => drawAnswer(views[i], answer, !answer.done));
+      });
+    };
+    try {
+      await answerOne(answer, history(before, i), sight, signal, changed);
+    } catch (error) {
+      answer.error = error.message;
+    }
+    answer.done = true;
+    if (chat2 === current) keepBottom(() => drawAnswer(views[i], answer, false));
+  }));
+  chat2.changed = Date.now();
+  if (!removed.has(chat2.id)) await chats.save(chat2);
+  if (running === mine) running = null;
+  await loadChats();
+  drawSend();
+}
+async function send(text) {
+  if (running || !(text.trim() || files.length)) return;
+  if (!current) current = { id: crypto.randomUUID?.() ?? String(Date.now()) + Math.random(), title: (text.trim() || files[0].name).split("\n")[0].slice(0, 60), changed: Date.now(), turns: [] };
+  running = new AbortController();
+  drawSend();
+  current.turns.push({ role: "user", text: text.trim(), files });
+  files = [];
+  $("input").value = "";
+  grow();
+  drawFiles();
+  current.changed = Date.now();
+  await chats.save(current);
+  await loadChats();
+  await respond();
+}
+async function again(index) {
+  if (running) return;
+  current.turns.length = index;
+  await respond();
+}
+function edit(index) {
+  if (running) return;
+  const turn = current.turns[index];
+  current.turns.length = index;
+  files = turn.files;
+  $("input").value = turn.text;
+  drawTalk();
+  drawFiles();
+  grow();
+  $("input").focus();
+}
+function keepBottom(action) {
+  const box = $("talk"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
+  action();
+  if (low) box.scrollTop = box.scrollHeight;
+}
+function copyButton(text) {
+  const button = el("button", { type: "button", className: "plain", onclick: async () => {
+    await navigator.clipboard.writeText(text());
+    button.textContent = t("copied");
+    setTimeout(() => {
+      button.textContent = t("copy");
+    }, 1200);
+  } }, t("copy"));
+  return button;
+}
+setCodeBlock((language, code, closed) => {
+  const body = el("pre", {}, el("code", {}, code)), box = el("div", { className: "block" }), right = el("span", {}, copyButton(() => code));
+  if (closed && (language === "html" || language === "svg")) {
+    const button = el("button", { type: "button", className: "plain", onclick: () => {
+      const frame = box.querySelector("iframe");
+      if (frame) frame.replaceWith(body);
+      else body.replaceWith(el("iframe", { sandbox: "allow-scripts", srcdoc: code, title: t("run") }));
+      button.textContent = t(frame ? "run" : "code");
+    } }, t("run"));
+    right.prepend(button);
+  }
+  box.append(el("header", {}, language || t("code"), right), body);
+  return box;
+});
+function drawAnswer(view, answer, live) {
+  const parts = [];
+  parts.push(el("header", {}, el("b", {}, answer.name || t("auto")), el("small", {}, answer.service || ""), live && !answer.text ? el("span", { className: "pulse", role: "status", ariaLabel: t("thinking") }) : null));
+  if (answer.thought) {
+    const open2 = view.querySelector("details")?.open || false;
+    parts.push(el("details", { open: open2 }, el("summary", {}, t(live && !answer.text ? "thinking" : "thought")), el("div", {}, answer.thought.slice(-2e4))));
+  }
+  parts.push(el("div", { className: "text" }, markdown(answer.text)));
+  if (answer.error) parts.push(el("p", { className: "bad", style: "white-space:pre-wrap" }, answer.error));
+  if (answer.reason === "length") parts.push(el("p", { className: "soft" }, t("cutOff")));
+  if (!live) {
+    const facts = [answer.seconds && `${answer.seconds.toFixed(1)} s`, answer.stopped && t("stopped")].filter(Boolean).join(" · ");
+    parts.push(el(
+      "div",
+      { className: "under" },
+      copyButton(() => answer.text),
+      el("button", { type: "button", className: "plain", onclick: () => again(current.turns.findIndex((x) => x.answers?.includes(answer))) }, t("again")),
+      facts,
+      answer.skipped.length ? el("span", { title: answer.skipped.join("\n") }, ` · ${answer.skipped.length} ${t("busy")}`) : null
+    ));
+  }
+  view.replaceChildren(...parts);
+}
+function drawTalk() {
+  if (!current) {
+    $("talk").replaceChildren(el(
+      "div",
+      { className: "welcome" },
+      el("h1", {}, t("hello")),
+      el("p", { className: "soft" }, Object.values(settings.keys).some(Boolean) ? "" : t("start")),
+      el("div", { className: "cards" }, examples().map((x) => el("button", { type: "button", onclick: () => send(x) }, x))),
+      el("button", { type: "button", className: "link", onclick: servicesDialog }, t("addKeys"))
+    ));
+    return;
+  }
+  $("talk").replaceChildren(...current.turns.map((turn, index) => {
+    if (turn.role === "user") return el(
+      "div",
+      { className: "turn user" },
+      turn.files.map((f) => f.kind === "image" ? el("img", { src: f.data, alt: f.name }) : el("span", { className: "file" }, f.name)),
+      turn.text ? el("div", { className: "bubble" }, turn.text) : null,
+      el("div", { className: "under" }, copyButton(() => turn.text), el("button", { type: "button", className: "plain", onclick: () => edit(index) }, t("edit")))
+    );
+    const box = el("div", { className: turn.answers.length > 1 ? "turn many" : "turn", style: `--n:${turn.answers.length}` });
+    for (const answer of turn.answers) {
+      const view = el("article", { className: "answer" });
+      drawAnswer(view, answer, Boolean(running) && !answer.done && index === current.turns.length - 1);
+      box.append(view);
+    }
+    return box;
+  }));
+  $("talk").scrollTop = $("talk").scrollHeight;
+}
+function drawSend() {
+  $("send").textContent = t(running ? "stop" : "send");
+}
+function drawFiles() {
+  $("files").replaceChildren(...files.map((f, i) => el("span", { className: "file" }, f.kind === "image" ? el("img", { src: f.data, alt: "" }) : null, f.name, el("button", { type: "button", className: "plain", ariaLabel: t("remove"), onclick: () => {
+    files.splice(i, 1);
+    drawFiles();
+  } }, "✕"))));
+}
+function drawPicks() {
+  const set = (picks) => {
+    saveSettings({ picks });
+    drawPicks();
+  };
+  settings.picks = settings.picks.map((p) => p === "auto" || modelOf(p) || !listed.has(p.split("::")[0]) ? p : "auto");
+  $("picks").replaceChildren(...settings.picks.map((p, i) => {
+    const m = modelOf(p);
+    return el(
+      "span",
+      { className: "pick" },
+      el("button", { type: "button", onclick: () => modelDialog((next) => set(settings.picks.with(i, next))) }, p === "auto" ? t("auto") : m?.name || p.split("::")[1], el("small", {}, p === "auto" ? t("autoText") : service(p.split("::")[0])?.name || "")),
+      settings.picks.length > 1 ? el("button", { type: "button", className: "plain", ariaLabel: t("removeModel"), onclick: () => set(settings.picks.toSpliced(i, 1)) }, "✕") : null
+    );
+  }), settings.picks.length < MOST_PICKS ? el("button", { type: "button", id: "add", onclick: () => modelDialog((next) => set([...settings.picks, next])) }, settings.picks.length > 1 ? `+ ${t("addModel")}` : `+ ${t("compare")}`) : "");
+}
+async function loadChats() {
+  all = await chats.all();
+  $("chats").replaceChildren(...all.map((c) => el(
+    "div",
+    { className: c.id === current?.id ? "now" : "" },
+    el("button", { type: "button", title: c.title, onclick: () => show(c) }, c.title),
+    el("button", { type: "button", ariaLabel: `${t("remove")}: ${c.title}`, onclick: () => ask(t("removeAsk"), c.title, t("remove"), async () => {
+      removed.add(c.id);
+      await chats.remove(c.id);
+      if (c.id === current?.id) show(null);
+      else loadChats();
+    }) }, "✕")
+  )));
+}
+function show(chat2) {
+  running?.abort();
+  running = null;
+  current = chat2;
+  document.body.classList.remove("open");
+  drawTalk();
+  drawSend();
+  loadChats();
+  $("input").focus();
+}
+var closeButton = () => el("div", { className: "row end" }, el("button", { type: "button", onclick: () => $("dialog").close() }, t("close")));
+function dialog(...content2) {
+  $("dialog").replaceChildren(...content2.flat());
+  if (!$("dialog").open) $("dialog").showModal();
+}
+function ask(title, text, label, action) {
+  dialog(el("h2", {}, title), el("p", { className: "soft" }, text), el("div", { className: "row end" }, el("button", { type: "button", onclick: () => $("dialog").close() }, t("cancel")), el("button", { type: "button", className: "main", onclick: () => {
+    $("dialog").close();
+    action();
+  } }, label)));
+}
+function modelDialog(choose) {
+  const box = el("div", { className: "models" }), find = el("input", { id: "find", type: "search", placeholder: t("find"), ariaLabel: t("find") });
+  const row = (value, name, note2) => el("button", { type: "button", onclick: () => {
+    $("dialog").close();
+    choose(value);
+  } }, el("b", {}, name), el("small", {}, note2));
+  const draw = () => {
+    const wanted = find.value.toLowerCase(), found = usableModels().filter((m) => `${m.name} ${m.id} ${service(m.provider).name}`.toLowerCase().includes(wanted));
+    box.replaceChildren(...wanted ? [] : [row("auto", t("auto"), t("autoText"))], ...found.map((m) => row(pickOf(m), m.name, `${m.sees ? `${t("sees")} · ` : ""}${service(m.provider).name}`)));
+  };
+  find.addEventListener("input", draw);
+  draw();
+  dialog(find, box, el("div", { className: "row" }, el("button", { type: "button", className: "link", onclick: servicesDialog }, t("addKeys"))), closeButton());
+  find.focus();
+}
+function servicesDialog() {
+  const card = (s) => {
+    const state2 = el("small", { className: "soft" }), input = el("input", { type: "password", placeholder: t("paste"), ariaLabel: `${s.name} key`, autocomplete: "off", value: settings.keys[s.id] || "" });
+    const tell = () => {
+      const n = models.get(s.id)?.length;
+      state2.className = problems.has(s.id) ? "bad" : "soft";
+      state2.textContent = problems.get(s.id) || (n && (s.keyless || settings.keys[s.id]) ? `✓ ${n} ${t("works")}` : "");
+    };
+    input.addEventListener("change", async () => {
+      saveSettings({ keys: { ...settings.keys, [s.id]: input.value.trim() } });
+      models.delete(s.id);
+      problems.delete(s.id);
+      if (input.value.trim()) {
+        state2.className = "soft";
+        state2.textContent = t("checking");
+        await loadModels(s);
+      }
+      tell();
+      drawPicks();
+      if (!current) drawTalk();
+    });
+    tell();
+    return el(
+      "section",
+      { className: "service" },
+      el("header", {}, el("b", {}, s.name), state2),
+      el("p", { className: "soft" }, pick(s.limit)),
+      s.keyless ? el("p", {}, `✓ ${t("noKeyNeeded")}`) : el("div", { className: "row" }, el("a", { href: s.keyPage, target: "_blank", rel: "noopener noreferrer" }, t("getKey")), input)
+    );
+  };
+  const base = el("input", { placeholder: t("address"), ariaLabel: t("address"), value: settings.custom?.base || "" }), key = el("input", { type: "password", placeholder: t("optionalKey"), ariaLabel: t("optionalKey"), value: settings.custom?.key || "", autocomplete: "off" }), state = el("small", { className: "soft" });
+  const saveCustom = async () => {
+    const address = base.value.trim().replace(/\/+$/, "");
+    models.delete("custom");
+    problems.delete("custom");
+    saveSettings({ custom: address ? { base: address, key: key.value.trim() } : null });
+    if (address) {
+      state.textContent = t("checking");
+      await loadModels(custom());
+      state.className = problems.has("custom") ? "bad" : "soft";
+      state.textContent = problems.get("custom") || `✓ ${models.get("custom").length} ${t("works")}`;
+    } else state.textContent = "";
+    drawPicks();
+  };
+  dialog(
+    el("h2", {}, t("services")),
+    el("p", { className: "soft" }, t("servicesText")),
+    [...providers].sort((a, b) => Boolean(b.keyless) - Boolean(a.keyless)).map(card),
+    el("section", { className: "service" }, el("header", {}, el("b", {}, t("custom")), state), el("p", { className: "soft" }, t("customText")), el("div", { className: "row" }, base, key, el("button", { type: "button", onclick: saveCustom }, t("save")))),
+    closeButton()
+  );
+}
+function saveFile(name, type, text) {
+  const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1e4);
+}
+function settingsDialog() {
+  const choice = (name, options) => el("select", { ariaLabel: t(name), onchange: (e) => {
+    saveSettings({ [name === "look" ? "theme" : "language"]: e.target.value });
+    start();
+    settingsDialog();
+  } }, options.map(([value, label]) => el("option", { value, selected: value === settings[name === "look" ? "theme" : "language"] }, label)));
+  const message = el("p", { className: "bad" });
+  const load = el("input", { type: "file", accept: ".json", hidden: true, onchange: async () => {
+    try {
+      const data = JSON.parse(await load.files[0].text());
+      if (data.nokey !== 1 || !Array.isArray(data.chats) || !data.chats.every((c) => c.id && Array.isArray(c.turns))) throw new Error();
+      for (const c of data.chats) await chats.save(c);
+      await loadChats();
+      $("dialog").close();
+    } catch {
+      message.textContent = t("notBackup");
+    }
+  } });
+  dialog(
+    el("h2", {}, t("settings")),
+    el("h3", {}, t("system")),
+    el("textarea", { rows: 3, placeholder: t("systemHint"), value: settings.system, ariaLabel: t("system"), onchange: (e) => saveSettings({ system: e.target.value.trim() }) }),
+    el("div", { className: "row" }, el("span", {}, t("look")), choice("look", [["", t("likeSystem")], ["light", t("light")], ["dark", t("dark")]]), el("span", {}, t("language")), choice("language", [["", t("likeSystem")], ["en", "English"], ["zh", "中文"]])),
+    el("h3", {}, t("backup")),
+    el(
+      "div",
+      { className: "row" },
+      el("button", { type: "button", onclick: () => saveFile("nokey-chats.json", "application/json", JSON.stringify({ nokey: 1, chats: all })) }, t("exportAll")),
+      el("button", { type: "button", onclick: () => load.click() }, t("importAll")),
+      load,
+      current ? el("button", { type: "button", onclick: () => saveFile(`${current.title.replace(/[\\/:*?"<>|]/g, " ")}.md`, "text/markdown", asMarkdown(current)) }, t("download")) : null
+    ),
+    message,
+    closeButton()
+  );
+}
+var asMarkdown = (chat2) => `# ${chat2.title}
+
+${chat2.turns.map((x) => x.role === "user" ? `> ${x.text.replaceAll("\n", "\n> ")}` : x.answers.map((a) => `**${a.name || ""}**
+
+${a.text}`).join("\n\n")).join("\n\n")}
+`;
+async function smaller(file) {
+  const picture = await createImageBitmap(file), scale = Math.min(1, IMAGE_SIDE / Math.max(picture.width, picture.height)), canvas = el("canvas", { width: Math.round(picture.width * scale), height: Math.round(picture.height * scale) });
+  const paint = canvas.getContext("2d");
+  paint.fillStyle = "#fff";
+  paint.fillRect(0, 0, canvas.width, canvas.height);
+  paint.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.88);
+}
+async function take(list2) {
+  for (const file of list2) {
+    try {
+      if (file.type.startsWith("image/")) {
+        files.push({ kind: "image", name: file.name, data: await smaller(file) });
+        continue;
+      }
+      if (file.size > TEXT_LIMIT) {
+        note(`${file.name} ${t("tooBig")} ${TEXT_LIMIT / 1e3} KB`, true);
+        continue;
+      }
+      files.push({ kind: "text", name: file.name, data: new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()) });
+    } catch {
+      note(`${file.name} ${t("notText")}`, true);
+    }
+  }
+  drawFiles();
+}
+function note(text, bad = false) {
+  $("notice").textContent = text;
+  $("notice").className = bad ? "bad" : "";
+}
+function grow() {
+  $("input").style.height = "auto";
+  $("input").style.height = `${$("input").scrollHeight}px`;
+}
+function start() {
+  document.documentElement.lang = languageCode();
+  document.documentElement.classList.toggle("dark", settings.theme ? settings.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
+  $("new").textContent = `+ ${t("newChat")}`;
+  $("services").textContent = t("services");
+  $("settings").textContent = t("settings");
+  $("menu").ariaLabel = t("menu");
+  $("attach").textContent = "＋";
+  $("attach").title = $("attach").ariaLabel = t("attach");
+  $("input").placeholder = $("input").ariaLabel = t("message");
+  note(t("privacy"));
+  drawPicks();
+  drawTalk();
+  drawSend();
+  loadChats();
+}
+$("new").onclick = () => show(null);
+$("services").onclick = servicesDialog;
+$("settings").onclick = settingsDialog;
+$("menu").onclick = () => document.body.classList.toggle("open");
+$("shade").onclick = () => document.body.classList.remove("open");
+$("write").onsubmit = (e) => {
+  e.preventDefault();
+  if (running) running.abort();
+  else send($("input").value);
+};
+$("input").oninput = grow;
+$("input").onkeydown = (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+    e.preventDefault();
+    send($("input").value);
+  }
+};
+$("input").onpaste = (e) => {
+  if (e.clipboardData.files.length) {
+    e.preventDefault();
+    take(e.clipboardData.files);
+  }
+};
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  await take($("file").files);
+  $("file").value = "";
+};
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  take(e.dataTransfer.files);
+});
+start();
+$("input").focus();
+for (const s of usable()) loadModels(s);
+</script>
+</body>
+</html>
