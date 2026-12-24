@@ -3,10 +3,10 @@
 // `free` says which of the service's models cost nothing; `best` is the order in which Auto tries them (measured by experiments, ten questions each).
 export const providers = [
   { id: "kilo", name: "Kilo Gateway", base: "https://api.kilo.ai/api/gateway", page: "https://kilo.ai/docs/gateway/authentication",
-    limit: ["200 requests an hour", "每小时 200 次"], free: (id, model) => model?.isFree === true && !/toolcall/.test(id), best: [/kilo-auto\/free/, /solar-mini/, /nemotron-3\.5-super/, /particle/, /flint-v/, /omni/] },
+    limit: ["a number for each hour that Kilo does not name", "每小时有上限，Kilo 没有公布数字"], free: (id, model) => model?.isFree === true && !/toolcall/.test(id), best: [/kilo-auto\/free/, /solar-mini/, /nemotron-3\.5-super/, /particle/, /flint-v/, /omni/] },
   // Its other models answer only one anonymous request a year.
   { id: "ovh", name: "OVHcloud AI Endpoints", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities",
-    limit: ["2 requests a minute", "每分钟 2 次"], free: (id) => id === "Qwen3.8-27B", sees: () => true, best: [/Qwen/] },
+    limit: ["2 requests a minute, 1,000 characters each", "每分钟 2 次，每次最多 1000 字符"], free: (id) => id === "Qwen3.8-27B", sees: () => true, best: [/Qwen/] },
 ];
 
 // Used until the live list has arrived, or when it cannot be loaded.

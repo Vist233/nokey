@@ -25,8 +25,8 @@
 
 | 服务 | 模型 | 每个网络地址的限额 |
 |---|---|---|
-| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | 它的全部免费模型，十来个，例如 Solar Mini 4.5、Nemotron 3.5 Super VL、Particle-1、Flint 1.1 | 每小时约 200 次 |
-| [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B，能看图 | 每分钟 2 次 |
+| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | 它的全部免费模型，十来个，例如 Solar Mini 4.5、Nemotron 3.5 Super VL、Particle-1、Flint 1.1 | 每小时有上限，Kilo 没有公布数字；在多人共用的地址上，我们约 40 次就到了 |
+| [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B，能看图 | 每分钟 2 次，每次最多 1000 字符 |
 
 **不会产生任何费用**：没有填 key 或绑卡的地方，付费模型不会显示；免费模型一旦变成收费，就会从列表里消失。
 

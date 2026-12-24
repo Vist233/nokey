@@ -25,8 +25,8 @@ Two services officially answer without an account. nokey is a page that asks the
 
 | Service | Models | Limit for each internet address |
 |---|---|---|
-| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | its free models, about a dozen, for example Solar Mini 4.5, Nemotron 3.5 Super VL, Particle-1, Flint 1.1 | about 200 requests an hour |
-| [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B, which also sees pictures | 2 requests a minute |
+| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | its free models, about a dozen, for example Solar Mini 4.5, Nemotron 3.5 Super VL, Particle-1, Flint 1.1 | a number for each hour that Kilo does not name; on a shared address we reached it after about 40 |
+| [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B, which also sees pictures | 2 requests a minute, 1,000 characters each |
 
 **It cannot cost you anything.** There is no place to enter a key or a card, and paid models are not shown. When a free model becomes paid, it disappears from the list.
 
