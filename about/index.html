@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nokey: free AI chat in one HTML file</title>
+<meta name="description" content="Free AI chat in one 50 KB HTML file. No account, no API key, no install.">
+<meta name="theme-color" content="#fbfbf9">
+<link rel="icon" href="data:,">
+<style>
+:root { --page: #fbfbf9; --surface: #f4f5f2; --hover: #eceee9; --ink: #191c1a; --soft: #666c68; --faint: #9aa09c; --line: rgba(25, 28, 26, 0.09); --strong: rgba(25, 28, 26, 0.24);
+  --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace; color-scheme: light; }
+* { box-sizing: border-box; }
+:root[lang="en"] .zh, :root[lang="zh-CN"] .en { display: none; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; -webkit-font-smoothing: antialiased; }
+header, main, footer { max-width: 920px; margin: 0 auto; padding: 0 28px; }
+header { display: flex; align-items: center; gap: 24px; padding-top: 26px; padding-bottom: 26px; font-size: 14px; }
+header strong { font-size: 15px; font-weight: 600; margin-right: auto; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--strong); text-decoration-thickness: 1px; text-underline-offset: 4px; }
+a:hover { text-decoration-color: var(--ink); }
+header a, header button { color: var(--soft); text-decoration: none; } header a:hover, header button:hover { color: var(--ink); }
+header button { font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 4px; }
+h1 { font-size: clamp(34px, 6vw, 54px); line-height: 1.16; letter-spacing: -0.025em; font-weight: 600; margin: 0; max-width: 17em; text-wrap: balance; }
+h2 { font-size: 22px; line-height: 1.4; letter-spacing: -0.01em; font-weight: 600; margin: 0 0 36px; }
+h3 { font-size: 16px; font-weight: 600; margin: 0 0 4px; } p { margin: 0; }
+.hero { padding: 92px 0 76px; } .lead { font-size: 18px; color: var(--soft); max-width: 35em; margin-top: 22px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 38px; }
+.button { padding: 11px 22px; border-radius: 8px; font-size: 15px; font-weight: 500; text-decoration: none; background: var(--surface); } .button:hover { background: var(--hover); }
+.button.main { background: var(--ink); color: var(--page); } .button.main:hover { opacity: 0.86; } .actions .plain { font-size: 15px; margin-left: 10px; }
+.note { font: 13px/1.6 var(--mono); color: var(--faint); margin-top: 24px; }
+img { width: 100%; height: auto; border-radius: 8px; } :root[lang] img:not(.en):not(.zh) { display: block; } :root[lang="en"] img.en, :root[lang="zh-CN"] img.zh { display: block; }
+figure { margin: 0; } figcaption { font-size: 13px; color: var(--soft); margin-top: 12px; } figure.edge img { outline: 1px solid var(--line); }
+section { padding: 84px 0; border-top: 1px solid var(--line); } .shot { padding: 0 0 92px; border: 0; }
+.list { display: grid; grid-template-columns: 1fr 1fr; gap: 34px 56px; } .list p, .limits li, td { color: var(--soft); font-size: 15px; }
+.limits { margin: 0; padding: 0; list-style: none; } .limits li { padding: 15px 0; border-top: 1px solid var(--line); } .limits li:first-child { border-top: 0; padding-top: 0; }
+.limits b { color: var(--ink); font-weight: 500; } code { font: 0.9em var(--mono); color: var(--ink); overflow-wrap: anywhere; } .gap { margin-top: 48px; } .ai p { color: var(--soft); font-size: 15px; max-width: 44em; } .ai figure { margin-top: 28px; }
+footer > div { border-top: 1px solid var(--line); padding: 30px 0 60px; display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: 13px; color: var(--soft); }
+@media (max-width: 640px) { header, main, footer { padding-left: 20px; padding-right: 20px; } header { gap: 16px; } .hero { padding: 48px 0 56px; } .list { grid-template-columns: 1fr; gap: 28px; } section { padding: 60px 0; } .shot { padding: 0 0 64px; } .actions .plain { margin-left: 4px; } }
+</style>
+<script>if (navigator.language.startsWith("zh")) document.documentElement.lang = "zh-CN";</script>
+</head>
+<body>
+<header><strong>nokey</strong><a href="#features"><span class="en" lang="en">Features</span><span class="zh" lang="zh-CN">功能</span></a><a href="#limits"><span class="en" lang="en">Limits</span><span class="zh" lang="zh-CN">限制</span></a><a href="https://github.com/Vist233/nokey">GitHub</a><button type="button" id="language"><span class="en" lang="en">中文</span><span class="zh" lang="zh-CN">English</span></button></header>
+<main>
+  <div class="hero">
+    <h1><span class="en" lang="en">Free AI chat in one HTML file.</span><span class="zh" lang="zh-CN">一个 HTML 文件，免费用 AI 聊天。</span></h1>
+    <p class="lead en" lang="en">No account, no API key, no install. Open the file and ask.</p><p class="lead zh" lang="zh-CN">不用注册，不用 API key，不用安装。打开文件就能问。</p>
+    <div class="actions"><a class="button main" href="../index.html"><span class="en" lang="en">Open App</span><span class="zh" lang="zh-CN">直接使用</span></a><a class="button" href="../nokey.html" download><span class="en" lang="en">Download HTML</span><span class="zh" lang="zh-CN">下载单文件</span></a><a class="plain" href="https://github.com/Vist233/nokey"><span class="en" lang="en">GitHub repository</span><span class="zh" lang="zh-CN">GitHub 仓库</span></a></div>
+    <p class="note en" lang="en">50 KB · MIT licence</p><p class="note zh" lang="zh-CN">50 KB · MIT 许可证</p>
+  </div>
+  <section class="shot"><figure class="edge"><img src="../docs/run.png" width="1920" height="1290" alt="A snake game written by a free model, running inside the chat" loading="eager"><figcaption><span class="en" lang="en">A game written by a free model, running inside the chat.</span><span class="zh" lang="zh-CN">免费模型写的贪吃蛇，直接在对话里运行。</span></figcaption></figure></section>
+  <section id="features"><h2><span class="en" lang="en">What it does</span><span class="zh" lang="zh-CN">功能</span></h2>
+  <div class="list">
+    <div><h3><span class="en" lang="en">Auto</span><span class="zh" lang="zh-CN">自动</span></h3><p class="en" lang="en">Picks a free model. When it is full, down or silent for 20 seconds, the next one answers.</p><p class="zh" lang="zh-CN">选一个免费模型；满了、挂了或 20 秒没反应，就换下一个。</p></div>
+    <div><h3><span class="en" lang="en">Compare</span><span class="zh" lang="zh-CN">对比</span></h3><p class="en" lang="en">Up to four models side by side. Each remembers its own conversation.</p><p class="zh" lang="zh-CN">最多四个模型并排回答，各自记住自己的上下文。</p></div>
+    <div><h3><span class="en" lang="en">Run</span><span class="zh" lang="zh-CN">运行</span></h3><p class="en" lang="en">Pages and games from a model run in a frame that cannot reach your chats.</p><p class="zh" lang="zh-CN">模型写的网页和小游戏在隔离的框架里运行，碰不到你的对话。</p></div>
+    <div><h3><span class="en" lang="en">Files</span><span class="zh" lang="zh-CN">文件</span></h3><p class="en" lang="en">Ask about pictures and text files. Save chats to a file or export one as Markdown.</p><p class="zh" lang="zh-CN">可以看图、读文本文件。对话能存成文件，或导出为 Markdown。</p></div>
+  </div><figure class="gap edge"><img class="en" src="../docs/compare-en.png" width="1920" height="1290" alt="Three free models answer the same question side by side" loading="lazy"><img class="zh" src="../docs/compare-zh.png" width="1920" height="1290" alt="三个免费模型并排回答同一个问题" loading="lazy"></figure></section>
+  <section id="limits"><h2><span class="en" lang="en">Good to know</span><span class="zh" lang="zh-CN">使用前须知</span></h2>
+  <ul class="limits">
+    <li><span class="en" lang="en"><b>Not private.</b> These services may keep what you write and train on it.</span><span class="zh" lang="zh-CN"><b>不适合隐私内容。</b>这些服务可能会保存你写的内容并用于训练。</span></li>
+    <li><span class="en" lang="en"><b>Two services, each with a limit per internet address.</b> <a href="https://kilo.ai/docs/gateway/authentication">Kilo Gateway</a>: about 200 requests an hour. <a href="https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities">OVHcloud AI Endpoints</a>: 2 a minute. Your browser asks them directly.</span><span class="zh" lang="zh-CN"><b>两家服务，按网络地址限额。</b><a href="https://kilo.ai/docs/gateway/authentication">Kilo Gateway</a> 每小时约 200 次，<a href="https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities">OVHcloud AI Endpoints</a> 每分钟 2 次。由你的浏览器直接访问。</span></li>
+    <li><span class="en" lang="en"><b>It cannot cost you anything.</b> There is no place to enter a key or a card, and paid models are not shown.</span><span class="zh" lang="zh-CN"><b>不会产生费用。</b>没有填 key 或绑卡的地方，付费模型不会显示。</span></li>
+    <li><span class="en" lang="en"><b>Good models, not the best.</b> Sometimes they are busy. Most answers take seconds, now and then a minute.</span><span class="zh" lang="zh-CN"><b>模型够用，但不是最强的。</b>有时会忙，通常几秒回答，偶尔要一分钟。</span></li>
+    <li><span class="en" lang="en"><b>Chats stay in your browser,</b> unencrypted.</span><span class="zh" lang="zh-CN"><b>对话保存在你的浏览器里，</b>没有加密。</span></li>
+  </ul></section>
+</main>
+<footer><div><span class="en" lang="en">Not connected with any of these services. Their terms apply.</span><span class="zh" lang="zh-CN">与这些服务没有关系，使用时请遵守它们各自的条款。</span></div></footer>
+<script>document.getElementById("language").onclick = () => { const root = document.documentElement; root.lang = root.lang === "en" ? "zh-CN" : "en"; };</script>
+</body>
+</html>
