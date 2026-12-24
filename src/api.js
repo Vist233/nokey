@@ -15,10 +15,8 @@ export async function failure(response) {
   return new ServiceError(`${response.status} ${text}`.slice(0, 400), response.status, waitTime(response));
 }
 
-const headers = (key) => ({ "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) });
-
-export async function listModels(service, key) {
-  const response = await fetch(`${service.base}/models`, { headers: key ? { Authorization: `Bearer ${key}` } : {} });
+export async function listModels(service) {
+  const response = await fetch(`${service.base}/models`);
   if (!response.ok) throw await failure(response);
   return response.json();
 }
@@ -38,21 +36,21 @@ export async function* events(body) {
 }
 
 // Calls `onText(text, thought)` for each piece. Returns why the model stopped. Gives up when nothing arrives for `patience` milliseconds.
-export async function chat(service, key, model, messages, signal, patience, onText) {
+export async function chat(service, model, messages, signal, patience, onText) {
   const silence = new AbortController();
   let timer;
   const heard = () => { clearTimeout(timer); timer = setTimeout(() => silence.abort(), patience); };
   heard();
   try {
-    return await read(service, key, model, messages, AbortSignal.any([signal, silence.signal]), (...piece) => { heard(); onText(...piece); });
+    return await read(service, model, messages, AbortSignal.any([signal, silence.signal]), (...piece) => { heard(); onText(...piece); });
   } catch (error) {
     if (silence.signal.aborted && !signal.aborted) throw new ServiceError(`no answer for ${patience / 1000} seconds`, 504, 0);
     throw error;
   } finally { clearTimeout(timer); }
 }
 
-async function read(service, key, model, messages, signal, onText) {
-  const response = await fetch(`${service.base}/chat/completions`, { method: "POST", signal, headers: headers(key), body: JSON.stringify({ model, messages, stream: true }) });
+async function read(service, model, messages, signal, onText) {
+  const response = await fetch(`${service.base}/chat/completions`, { method: "POST", signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model, messages, stream: true }) });
   if (!response.ok) throw await failure(response);
   let reason = "", any = false;
   for await (const data of events(response.body)) {

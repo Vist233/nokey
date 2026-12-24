@@ -1,7 +1,7 @@
 import { providers, firstModels, readModels, autoOrder } from "./providers.js";
 import { chat as request, listModels } from "./api.js";
 import { markdown, setCodeBlock } from "./markdown.js";
-import { chats as store, settings, saveSettings } from "./store.js";
+import { chats as store, isChat, onTrouble, settings, saveSettings } from "./store.js";
 import { t, pick, examples, languageCode } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
@@ -16,23 +16,22 @@ function el(tag, props = {}, ...children) {
 
 const PATIENCE_AUTO = 20_000, PATIENCE = 90_000; // how long a silent model is waited for
 const MOST_PICKS = 4, IMAGE_SIDE = 1536, TEXT_LIMIT = 200_000;
+const GONE = [401, 402, 403, 404]; // the model is no longer free or no longer there
 const removed = new Set();
 let all = [], current = null, files = [], running = null;
-const models = new Map([["kilo", firstModels]]), problems = new Map(), listed = new Set(), resting = new Map(); // resting: model -> time when it may be tried again
+const models = new Map(providers.map((s) => [s.id, firstModels.filter((m) => m.provider === s.id)])), problems = new Map(), listed = new Set(), resting = new Map(); // resting: model -> time when it may be tried again
 
 // Services and models
 
-const custom = () => settings.custom && { id: "custom", name: t("custom"), base: settings.custom.base, keyless: true, free: () => true, best: [] };
+const custom = () => settings.custom && { id: "custom", name: t("custom"), base: settings.custom.base, free: () => true, best: [] };
 const everyService = () => [...providers, custom()].filter(Boolean);
 const service = (id) => everyService().find((s) => s.id === id);
-const keyOf = (s) => (s.id === "custom" ? settings.custom.key : settings.keys[s.id]) || "";
-const usable = () => everyService().filter((s) => s.keyless || keyOf(s));
-const usableModels = () => usable().flatMap((s) => models.get(s.id) || []);
+const usableModels = () => everyService().flatMap((s) => models.get(s.id) || []);
 const pickOf = (m) => `${m.provider}::${m.id}`;
 const modelOf = (p) => usableModels().find((m) => pickOf(m) === p);
 
 async function loadModels(s) {
-  try { models.set(s.id, readModels(s, await listModels(s, keyOf(s)))); listed.add(s.id); problems.delete(s.id); } catch (error) { problems.set(s.id, error.message); if (!s.keyless) models.delete(s.id); }
+  try { models.set(s.id, readModels(s, await listModels(s))); listed.add(s.id); problems.delete(s.id); } catch (error) { problems.set(s.id, error.message); }
   if (!running) drawPicks();
 }
 
@@ -55,7 +54,7 @@ function history(turns, column) {
 
 async function answerOne(answer, messages, sight, signal, changed) {
   const auto = answer.pick === "auto", now = Date.now();
-  let options = auto ? autoOrder(usable(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
+  let options = auto ? autoOrder(everyService(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
   if (auto) { const awake = options.filter((m) => (resting.get(pickOf(m)) || 0) < now); options = awake.length ? awake : options; }
   if (!options.length) throw new Error(t(sight ? "noSight" : "noModel"));
   let last;
@@ -64,14 +63,14 @@ async function answerOne(answer, messages, sight, signal, changed) {
     Object.assign(answer, { service: s.name, name: model.name, text: "", thought: "" });
     changed();
     try {
-      answer.reason = await request(s, keyOf(s), model.id, messages, signal, auto ? PATIENCE_AUTO : PATIENCE, (text, thought) => { answer.text += text; answer.thought += thought; answer.first ??= performance.now() - started; changed(); });
+      answer.reason = await request(s, model.id, messages, signal, auto ? PATIENCE_AUTO : PATIENCE, (text, thought) => { answer.text += text; answer.thought += thought; answer.first ??= performance.now() - started; changed(); });
       answer.seconds = (performance.now() - started) / 1000;
       return;
     } catch (error) {
       if (signal.aborted) { answer.stopped = true; return; }
       last = error;
       if (answer.text || !auto) throw error; // half an answer is kept, not replaced
-      resting.set(pickOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : 30_000)));
+      resting.set(pickOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : GONE.includes(error.status) ? 3_600_000 : 30_000)));
       answer.skipped.push(`${model.name} (${s.name}): ${error.message}`);
     }
   }
@@ -128,7 +127,7 @@ function copyButton(text) {
   const button = el("button", { type: "button", className: "plain", onclick: async () => { await navigator.clipboard.writeText(text()); button.textContent = t("copied"); setTimeout(() => { button.textContent = t("copy"); }, 1200); } }, t("copy"));
   return button;
 }
-// HTML and SVG from a model can be tried out in a frame that has no access to this page, its keys or its chats.
+// HTML and SVG from a model can be tried out in a frame that has no access to this page or its chats.
 setCodeBlock((language, code, closed) => {
   const body = el("pre", {}, el("code", {}, code)), box = el("div", { className: "block" }), right = el("span", {}, copyButton(() => code));
   if (closed && (language === "html" || language === "svg")) {
@@ -163,8 +162,8 @@ function drawAnswer(view, answer, live) {
 
 function drawTalk() {
   if (!current) {
-    $("talk").replaceChildren(el("div", { className: "welcome" }, el("h1", {}, t("hello")), el("p", { className: "soft" }, Object.values(settings.keys).some(Boolean) ? "" : t("start")),
-      el("div", { className: "cards" }, examples().map((x) => el("button", { type: "button", onclick: () => send(x) }, x))), el("button", { type: "button", className: "link", onclick: servicesDialog }, t("addKeys"))));
+    $("talk").replaceChildren(el("div", { className: "welcome" }, el("h1", {}, t("hello")), el("p", { className: "soft" }, t("start")),
+      el("div", { className: "cards" }, examples().map((x) => el("button", { type: "button", onclick: () => send(x) }, x)))));
     return;
   }
   $("talk").replaceChildren(...current.turns.map((turn, index) => {
@@ -208,32 +207,23 @@ function modelDialog(choose) {
     box.replaceChildren(...(wanted ? [] : [row("auto", t("auto"), t("autoText"))]), ...found.map((m) => row(pickOf(m), m.name, `${m.sees ? `${t("sees")} · ` : ""}${service(m.provider).name}`)));
   };
   find.addEventListener("input", draw); draw();
-  dialog(find, box, el("div", { className: "row" }, el("button", { type: "button", className: "link", onclick: servicesDialog }, t("addKeys"))), closeButton());
+  dialog(find, box, el("div", { className: "row" }, el("button", { type: "button", className: "link", onclick: servicesDialog }, t("custom"))), closeButton());
   find.focus();
 }
 
 function servicesDialog() {
-  const card = (s) => {
-    const state = el("small", { className: "soft" }), input = el("input", { type: "password", placeholder: t("paste"), ariaLabel: `${s.name} key`, autocomplete: "off", value: settings.keys[s.id] || "" });
-    const tell = () => { const n = models.get(s.id)?.length; state.className = problems.has(s.id) ? "bad" : "soft"; state.textContent = problems.get(s.id) || (n && (s.keyless || settings.keys[s.id]) ? `✓ ${n} ${t("works")}` : ""); };
-    input.addEventListener("change", async () => {
-      saveSettings({ keys: { ...settings.keys, [s.id]: input.value.trim() } }); models.delete(s.id); problems.delete(s.id);
-      if (input.value.trim()) { state.className = "soft"; state.textContent = t("checking"); await loadModels(s); }
-      tell(); drawPicks(); if (!current) drawTalk();
-    });
-    tell();
-    return el("section", { className: "service" }, el("header", {}, el("b", {}, s.name), state), el("p", { className: "soft" }, pick(s.limit)),
-      s.keyless ? el("p", {}, `✓ ${t("noKeyNeeded")}`) : el("div", { className: "row" }, el("a", { href: s.keyPage, target: "_blank", rel: "noopener noreferrer" }, t("getKey")), input));
-  };
-  const base = el("input", { placeholder: t("address"), ariaLabel: t("address"), value: settings.custom?.base || "" }), key = el("input", { type: "password", placeholder: t("optionalKey"), ariaLabel: t("optionalKey"), value: settings.custom?.key || "", autocomplete: "off" }), state = el("small", { className: "soft" });
+  const result = (s, node) => { const n = models.get(s.id)?.length; node.className = problems.has(s.id) ? "bad" : "soft"; node.textContent = problems.get(s.id) || (n ? `✓ ${n} ${t("works")}` : ""); };
+  const card = (s) => { const state = el("small"); result(s, state); return el("section", { className: "service" }, el("header", {}, el("b", {}, s.name), state), el("p", { className: "soft" }, `${pick(s.limit)} · `, el("a", { href: s.page, target: "_blank", rel: "noopener noreferrer" }, t("rules")))); };
+  const base = el("input", { placeholder: t("address"), ariaLabel: t("address"), value: settings.custom?.base || "" }), state = el("small", { className: "soft" });
   const saveCustom = async () => {
     const address = base.value.trim().replace(/\/+$/, "");
-    models.delete("custom"); problems.delete("custom"); saveSettings({ custom: address ? { base: address, key: key.value.trim() } : null });
-    if (address) { state.textContent = t("checking"); await loadModels(custom()); state.className = problems.has("custom") ? "bad" : "soft"; state.textContent = problems.get("custom") || `✓ ${models.get("custom").length} ${t("works")}`; } else state.textContent = "";
+    models.delete("custom"); problems.delete("custom"); listed.delete("custom"); saveSettings({ custom: address ? { base: address } : null });
+    state.className = "soft"; state.textContent = address ? t("checking") : "";
+    if (address) { await loadModels(custom()); result({ id: "custom" }, state); }
     drawPicks();
   };
-  dialog(el("h2", {}, t("services")), el("p", { className: "soft" }, t("servicesText")), [...providers].sort((a, b) => Boolean(b.keyless) - Boolean(a.keyless)).map(card),
-    el("section", { className: "service" }, el("header", {}, el("b", {}, t("custom")), state), el("p", { className: "soft" }, t("customText")), el("div", { className: "row" }, base, key, el("button", { type: "button", onclick: saveCustom }, t("save")))), closeButton());
+  dialog(el("h2", {}, t("services")), el("p", { className: "soft" }, t("servicesText")), providers.map(card),
+    el("section", { className: "service" }, el("header", {}, el("b", {}, t("custom")), state), el("p", { className: "soft" }, t("customText")), el("div", { className: "row" }, base, el("button", { type: "button", onclick: saveCustom }, t("save")))), closeButton());
 }
 
 function saveFile(name, type, text) { const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); }
@@ -243,12 +233,12 @@ function settingsDialog() {
   const load = el("input", { type: "file", accept: ".json", hidden: true, onchange: async () => {
     try {
       const data = JSON.parse(await load.files[0].text());
-      if (data.nokey !== 1 || !Array.isArray(data.chats) || !data.chats.every((c) => c.id && Array.isArray(c.turns))) throw new Error();
+      if (data.nokey !== 1 || !Array.isArray(data.chats) || !data.chats.every(isChat)) throw new Error();
       for (const c of data.chats) await store.save(c);
       await loadChats(); $("dialog").close();
     } catch { message.textContent = t("notBackup"); }
   } });
-  dialog(el("h2", {}, t("settings")), el("h3", {}, t("system")), el("textarea", { rows: 3, placeholder: t("systemHint"), value: settings.system, ariaLabel: t("system"), onchange: (e) => saveSettings({ system: e.target.value.trim() }) }),
+  dialog(el("h2", {}, t("settings")), el("h3", {}, t("system")), el("textarea", { rows: 3, placeholder: t("systemHint"), value: settings.system, ariaLabel: t("system"), oninput: (e) => saveSettings({ system: e.target.value.trim() }) }),
     el("div", { className: "row" }, el("span", {}, t("look")), choice("look", [["", t("likeSystem")], ["light", t("light")], ["dark", t("dark")]]), el("span", {}, t("language")), choice("language", [["", t("likeSystem")], ["en", "English"], ["zh", "中文"]])),
     el("h3", {}, t("backup")), el("div", { className: "row" }, el("button", { type: "button", onclick: () => saveFile("nokey-chats.json", "application/json", JSON.stringify({ nokey: 1, chats: all })) }, t("exportAll")), el("button", { type: "button", onclick: () => load.click() }, t("importAll")), load,
       current ? el("button", { type: "button", onclick: () => saveFile(`${current.title.replace(/[\\/:*?"<>|]/g, " ")}.md`, "text/markdown", asMarkdown(current)) }, t("download")) : null), message, closeButton());
@@ -292,5 +282,6 @@ $("input").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isCom
 $("input").onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); take(e.clipboardData.files); } };
 $("attach").onclick = () => $("file").click(); $("file").onchange = async () => { await take($("file").files); $("file").value = ""; };
 addEventListener("dragover", (e) => e.preventDefault()); addEventListener("drop", (e) => { e.preventDefault(); take(e.dataTransfer.files); });
+onTrouble(() => note(t("notStored"), true));
 start(); $("input").focus();
-for (const s of usable()) loadModels(s);
+for (const s of everyService()) loadModels(s);

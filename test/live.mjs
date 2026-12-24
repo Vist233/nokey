@@ -31,4 +31,43 @@ if (what === "run") {
   await page.locator("iframe").scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${folder}/run.png` });
 }
+// Ten things people really do, against the real services, without a key. Each has something that can be checked.
+if (what === "check") {
+  const bad = [], page = await open({ locale: "en-US" }, {}), sent = [];
+  page.on("request", (r) => { if (r.method() === "POST") sent.push(r.headers()); });
+  const last = () => page.locator(".turn").last().locator(".answer");
+  const step = async (name, action, right) => {
+    const began = Date.now(); let got = "";
+    try { await action(); await page.waitForFunction(() => document.querySelector("#send").textContent === "Send", null, { timeout: 170_000 }); got = (await last().allInnerTexts()).join("\n---\n"); } catch (error) { got = String(error); }
+    const ok = await right(got); if (!ok) bad.push(name);
+    console.log(`${ok ? "ok " : "BAD"} ${name} | ${((Date.now() - began) / 1000).toFixed(1)} s | ${(await last().locator("header").allInnerTexts()).join(" / ").replace(/\s+/g, " ")}${ok ? "" : ` | ${got.slice(0, 400)}`}`);
+  };
+  const type = async (text) => { await page.fill("#input", text); await page.press("#input", "Enter"); };
+  await step("arithmetic", () => type("What is 37 * 43? Only the number."), (x) => /1[,.]?591/.test(x));
+  await step("remembers", () => type("Add 9 to that. Only the number."), (x) => /1[,.]?600/.test(x));
+  await page.click("#new");
+  await step("Chinese", () => type("把“这事儿不急”翻译成英文，只给译文。"), (x) => /rush|hurry|urgent/i.test(x));
+  await page.click("#new");
+  await step("table", () => type("A markdown table of the four largest planets with their diameter in km."), async () => await page.locator(".text table tr").count() >= 5);
+  await page.click("#new");
+  await page.setInputFiles("#file", { name: "sales.csv", mimeType: "text/csv", buffer: Buffer.from("month,sales\nJan,120\nFeb,345\nMar,99\n") });
+  await step("text file", () => type("Which month had the most sales? One word."), (x) => /Feb/i.test(x));
+  await page.click("#new");
+  const picture = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 500; c.height = 200; const p = c.getContext("2d"); p.fillStyle = "#fff"; p.fillRect(0, 0, 500, 200); p.fillStyle = "#000"; p.font = "90px sans-serif"; p.fillText("HELLO 42", 30, 130); return c.toDataURL().split(",")[1]; });
+  await page.setInputFiles("#file", { name: "sign.png", mimeType: "image/png", buffer: Buffer.from(picture, "base64") });
+  await step("picture", () => type("What does the sign say?"), (x) => /HELLO\s*42/i.test(x));
+  await page.click("#new");
+  await step("long answer", () => type("Write a 700 word story about a lighthouse."), (x) => x.length > 2000);
+  await page.click("#new");
+  await step("web page that runs", () => type("One HTML file with a button that counts its clicks. The button shows only the number, starting at 0."), async () => {
+    await page.getByRole("button", { name: "Run", exact: true }).first().click(); const button = page.frameLocator("iframe").locator("button").first();
+    await button.click(); await button.click(); return /2/.test(await page.frameLocator("iframe").locator("body").innerText());
+  });
+  await page.click("#new"); await page.click("#add"); await page.fill("#find", "qwen"); await page.locator(".models button").first().click();
+  await step("two models side by side", () => type("Capital of Australia? One word."), (x) => (x.match(/Canberra/g) || []).length === 2);
+  await page.reload(); await page.waitForTimeout(3000);
+  const kept = await page.locator("#chats > div").count(); if (kept !== 8) bad.push(`chats kept: ${kept}`);
+  if (sent.some((h) => h.authorization)) bad.push("a key was sent");
+  console.log(bad.length ? `FAILED: ${bad.join(", ")}` : `all good, ${sent.length} requests, none with a key`); process.exitCode = bad.length ? 1 : 0;
+}
 await browser.close();
