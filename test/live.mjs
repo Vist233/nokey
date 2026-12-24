@@ -6,7 +6,7 @@ async function open(options, saved) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1.5, ...options });
   await context.addInitScript((s) => { localStorage.nokey ??= s; }, JSON.stringify(saved));
   const page = await context.newPage();
-  await page.goto(pathToFileURL("nokey.html").href);
+  await page.goto(process.env.ADDRESS || pathToFileURL("nokey.html").href);
   await page.waitForTimeout(4000);
   return page;
 }

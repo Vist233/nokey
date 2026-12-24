@@ -12,6 +12,8 @@ English | [简体中文](README.zh-CN.md)
 
 ## Start
 
+**[Use it online](https://nokey.zhangyvjing.com/)**, or keep it as a file:
+
 1. Download [`nokey.html`](https://github.com/Vist233/nokey/releases/latest/download/nokey.html).
 2. Open it in your browser.
 
@@ -19,7 +21,7 @@ That is all. It works on a phone, too.
 
 ## Why this works without a key
 
-Two services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick.
+Two services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick. The online page counts visits with Cloudflare Web Analytics; the downloaded file has no counter.
 
 | Service | Models | Limit for each internet address |
 |---|---|---|
