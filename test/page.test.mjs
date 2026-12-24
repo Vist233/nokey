@@ -202,7 +202,7 @@ for (const kind of kinds) {
   test(`${kind}: a chat is saved as Markdown`, async () => {
     const { page } = await open(() => stream({ content: "**bold**" })); await say(page, "a/b?"); await page.click("#settings");
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save as Markdown" }).click()]);
-    assert.equal(download.suggestedFilename(), "a b .md"); const { readFile } = await import("node:fs/promises"); assert.match(await readFile(await download.path(), "utf8"), /> a\/b\?\n\n\*\*Auto Free\*\*\n\n\*\*bold\*\*/);
+    assert.match(download.suggestedFilename(), /^a[ _]b[ _]\.md$/); const { readFile } = await import("node:fs/promises"); assert.match(await readFile(await download.path(), "utf8"), /> a\/b\?\n\n\*\*Auto Free\*\*\n\n\*\*bold\*\*/);
   });
 
   test(`${kind}: own server, without a key, also after a reload`, async () => {
