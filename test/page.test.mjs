@@ -51,7 +51,7 @@ for (const kind of kinds) {
     assert.deepEqual(asked[1].messages.map((m) => m.content), ["one", "You said **one**", "two"]);
     assert.equal(asked[0].key, undefined); assert.equal(asked[0].model, "kilo-auto/free");
     await page.reload();
-    await page.locator("#chats button", { hasText: "one" }).first().click();
+    await page.click("#menu"); await page.locator("#chats button", { hasText: "one" }).first().click();
     assert.equal(await page.locator(".answer").count(), 2);
     assert.deepEqual(errors, []);
   });
@@ -69,7 +69,7 @@ for (const kind of kinds) {
     const { page } = await open((b) => b.model === "kilo-auto/free" ? new Promise(() => {}) : stream({ content: "awake" }));
     await say(page, "hi");
     assert.equal(await page.locator(".text").innerText(), "awake");
-    assert.match(await page.locator(".answer .under span").getAttribute("title"), /no answer for 20 seconds/);
+    assert.match(await page.locator(".answer .skipped").getAttribute("title"), /no answer for 20 seconds/);
   });
 
   test(`${kind}: all services down`, async () => {
@@ -160,14 +160,14 @@ for (const kind of kinds) {
     await page.fill("#input", "slow"); await page.press("#input", "Enter"); await page.locator(".pulse").waitFor();
     await page.click("#new"); await say(page, "quick"); await page.waitForTimeout(1500);
     assert.deepEqual(await page.locator(".text").allInnerTexts(), ["for quick"]);
-    await page.locator("#chats button", { hasText: "slow" }).first().click();
+    await page.click("#menu"); await page.locator("#chats button", { hasText: "slow" }).first().click();
     assert.equal(await page.locator(".bubble").innerText(), "slow"); assert.equal(await page.locator("#send").innerText(), "Send");
   });
 
   test(`${kind}: a chat deleted while it answers stays deleted`, async () => {
     const { page } = await open(async () => { await new Promise((r) => setTimeout(r, 800)); return stream({ content: "late" }); });
     await page.fill("#input", "gone"); await page.press("#input", "Enter"); await page.locator(".pulse").waitFor();
-    await page.locator("#chats button").last().click(); await page.locator("dialog .main").click(); await page.waitForTimeout(1200); await page.reload(); await page.waitForTimeout(200);
+    await page.click("#menu"); await page.locator("#chats button").last().click(); await page.locator("dialog .main").click(); await page.waitForTimeout(1200); await page.reload(); await page.waitForTimeout(200);
     assert.equal(await page.locator("#chats > div").count(), 0);
   });
 
@@ -192,7 +192,7 @@ for (const kind of kinds) {
     await second.page.locator("dialog input[type=file]").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from("{}") });
     await second.page.getByText("This is not a nokey backup.").waitFor();
     await second.page.locator("dialog input[type=file]").setInputFiles(await download.path());
-    await second.page.locator("#chats button", { hasText: "remember" }).first().click(); assert.equal(await second.page.locator(".text strong").innerText(), "me");
+    await second.page.click("#menu"); await second.page.locator("#chats button", { hasText: "remember" }).first().click(); assert.equal(await second.page.locator(".text strong").innerText(), "me");
   });
 
   test(`${kind}: a damaged backup cannot break the page`, async () => {
@@ -284,7 +284,7 @@ for (const kind of kinds) {
 
   test(`${kind}: stop, edit, delete, Chinese, phone`, async () => {
     const { page, asked } = await open(async (b) => { if (b.messages[0].content === "slow") await new Promise((r) => setTimeout(r, 3000)); return stream({ content: "done" }); }, { locale: "zh-CN", viewport: { width: 390, height: 800 } });
-    assert.equal(await page.locator("h1").innerText(), "直接问，不用注册，不用 key。");
+    assert.equal(await page.getAttribute("#input", "placeholder"), "直接问。"); await page.getByText("不用注册，不用 key，不花钱").waitFor();
     await page.fill("#input", "slow"); await page.press("#input", "Enter");
     await page.locator("#send", { hasText: "停止" }).click();
     await page.locator("#send", { hasText: "发送" }).waitFor();
@@ -295,7 +295,7 @@ for (const kind of kinds) {
     assert.deepEqual(asked.at(-1).messages, [{ role: "user", content: "fast" }]);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.click("#menu"); await page.locator("#chats button").last().click(); await page.locator("dialog .main").click();
-    await page.locator("h1").waitFor();
+    await page.keyboard.press("Escape"); await page.locator("#examples button").first().waitFor();
     await page.waitForFunction(() => !document.querySelector("#chats div"));
   });
 }

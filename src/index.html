@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="referrer" content="no-referrer">
 <title>nokey</title>
 <meta name="description" content="Free AI chat in one HTML file. No account, no API key, no install.">
@@ -12,20 +12,18 @@
 <meta property="og:description" content="No account, no API key, no install.">
 <meta property="og:image" content="https://nokey-bt9.pages.dev/docs/run.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f5f4c'/%3E%3Cpath d='M16 20h32v20H31l-9 8v-8h-6z' fill='%23ffd35c'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23ffe100'/%3E%3Cpath d='M20 12h24v40H20z' fill='%23000'/%3E%3C/svg%3E">
 <style>/*STYLE*/</style>
 </head>
 <body>
-<aside id="side"><header><svg viewBox="0 0 64 64" width="28"><rect width="64" height="64" rx="16" fill="#0f5f4c"/><path d="M16 20h32v20H31l-9 8v-8h-6z" fill="#ffd35c"/></svg><b>nokey</b></header>
-  <button id="new" class="wide"></button><div id="chats"></div>
-  <footer><button id="services"></button><button id="settings"></button></footer></aside>
-<div id="shade"></div>
+<header id="bar"><b>nokey</b><button id="new"></button><span class="space"></span><button id="menu"></button><button id="services"></button><button id="settings"></button></header>
 <main>
-  <header id="bar"><button id="menu" class="plain">☰</button><div id="picks"></div></header>
   <div id="talk" tabindex="-1"></div>
   <form id="write"><div id="files"></div><textarea id="input" rows="1"></textarea>
-    <div class="tools"><button type="button" id="attach" class="plain"></button><input type="file" id="file" multiple hidden><button type="button" id="tools" class="plain"></button><span id="notice"></span><button id="send" class="main"></button></div></form>
+    <div class="tools"><button type="button" id="attach"></button><input type="file" id="file" multiple hidden><button type="button" id="tools"></button><div id="picks"></div><button id="send"></button></div></form>
+  <div id="examples"></div><section id="lines"></section><p id="notice"></p>
 </main>
+<aside id="side"><header><h2></h2><button id="shade"></button></header><div id="chats"></div></aside>
 <dialog id="dialog"></dialog>
 <script type="module">/*SCRIPT*/</script>
 </body>

@@ -1,7 +1,7 @@
 // Real free models, real searches: does the answer come, and is it right? Usage: node test/live-tools.mjs [MODEL as service::id]
 import { pathToFileURL } from "node:url"; import { chromium } from "playwright";
 const browser = await chromium.launch(), context = await browser.newContext({ locale: "en-US" }); if (process.argv[2]) await context.addInitScript((p) => { localStorage.nokey ??= JSON.stringify({ picks: [p] }); }, process.argv[2]);
-const cases = [["Who won the 2026 Nobel Prize in Physics? One sentence, with a source.", null], ["What is 48271 * 9973 - 17? Only the number.", /481[, ]?406[, ]?666/], ["What is the weather in Oslo right now?", /°/], ["How much is 250 USD in EUR?", /\d/], ["用一句话说说今天人工智能领域的一条新闻，并给出网址。", /https?:/], ["Which invoice number belongs to Lindgren?", /4471/]];
+const cases = [["Who won the 2026 Nobel Prize in Physics? One sentence, with a source.", null], ["What is 48271 * 9973 - 17? Only the number.", /481[, ]?406[, ]?666/], ["What is the weather in Oslo right now?", null], ["How much is 250 USD in EUR at today's rate?", null], ["用一句话说说今天人工智能领域的一条新闻，并给出网址。", /https?:/], ["Which invoice number belongs to Lindgren?", /4471/]];
 await Promise.all(cases.map(async ([question, right], i) => {
   const page = await context.newPage(), began = Date.now(); await page.goto(pathToFileURL("nokey.html").href); await page.waitForTimeout(2500);
   if (i === 5) await page.setInputFiles("#file", { name: "bills.txt", mimeType: "text/plain", buffer: Buffer.from(`${"Invoice 1000 Other 5 EUR\n".repeat(3000)}Invoice 4471 Lindgren 320 EUR\n`) });

@@ -4,6 +4,7 @@ import { conversation, work } from "./agent.js";
 import { toolsFor, toolSystem } from "./tools.js";
 import { markdown, setCodeBlock } from "./markdown.js";
 import { chats as store, isChat, onTrouble, settings, saveSettings } from "./store.js";
+import { icon } from "./icons.js";
 import { t, pick, examples, languageCode, toolName } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +41,7 @@ async function loadModels(s) {
 // Answers
 
 function content(turn) {
-  const texts = turn.files.filter((f) => f.kind === "text").map((f) => settings.tools && isLong(f) ? `[The person attached the file ${f.name}, ${f.data.length} characters. Look into it with search_files.] It begins:\n${f.data.slice(0, 600)}` : `File ${f.name}:\n\`\`\`\n${f.data}\n\`\`\``), text = [...texts, turn.text].filter(Boolean).join("\n\n");
+  const texts = turn.files.filter((f) => f.kind === "text").map((f) => settings.tools && isLong(f) ? `[The person attached the file ${f.name}, ${f.data.length} characters. Look into it with search_files, or work on all of it with run_code.] It begins:\n${f.data.slice(0, 600)}` : `File ${f.name}:\n\`\`\`\n${f.data}\n\`\`\``), text = [...texts, turn.text].filter(Boolean).join("\n\n");
   const images = turn.files.filter((f) => f.kind === "image");
   return images.length ? [{ type: "text", text }, ...images.map((f) => ({ type: "image_url", image_url: { url: f.data } }))] : text;
 }
@@ -54,10 +55,12 @@ function history(turns, column) {
   return messages;
 }
 
+// The text files of a chat: what the person attached and what earlier answers made. A newer file replaces an older one of the same name.
+const filesUntil = (turns, column) => [...new Map(turns.flatMap((x) => x.files || (x.answers[column] || x.answers[0]).made || []).filter((f) => f.kind === "text").map((f) => [f.name, f])).values()];
 const LONG_FILE = 20_000; // characters; a longer file is not sent, the model searches in it
 const isLong = (f) => f.kind === "text" && f.data.length > LONG_FILE;
 async function answerOne(answer, messages, textFiles, sight, signal, changed) {
-  const log = await conversation(messages), tools = settings.tools ? toolsFor(textFiles) : [], toolless = new Set();
+  const log = await conversation(messages), keep = (name, data) => { answer.made = [...(answer.made || []).filter((f) => f.name !== name), { kind: "text", name, data }]; changed(); }, tools = settings.tools ? toolsFor(textFiles, keep) : [], toolless = new Set();
   const auto = answer.pick === "auto", now = Date.now();
   let options = auto ? autoOrder(everyService(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
   if (auto) { const awake = options.filter((m) => (resting.get(pickOf(m)) || 0) < now); options = awake.length ? awake : options; }
@@ -101,10 +104,10 @@ async function respond() {
   const views = [...$("talk").lastElementChild.querySelectorAll(".answer")];
   await Promise.all(turn.answers.map(async (answer, i) => {
     let waiting = false;
-    const changed = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; if (chat === current) keepBottom(() => drawAnswer(views[i], answer, !answer.done)); }); };
-    try { await answerOne(answer, history(before, i), before.flatMap((x) => (x.files || []).filter(isLong)), sight, signal, changed); } catch (error) { answer.error = error.message; }
+    const changed = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; if (chat === current) drawAnswer(views[i], answer, !answer.done); }); };
+    try { await answerOne(answer, history(before, i), filesUntil(before, i), sight, signal, changed); } catch (error) { answer.error = error.message; }
     answer.done = true;
-    if (chat === current) keepBottom(() => drawAnswer(views[i], answer, false));
+    if (chat === current) drawAnswer(views[i], answer, false);
   }));
   chat.changed = Date.now();
   if (!removed.has(chat.id)) await store.save(chat);
@@ -117,10 +120,10 @@ async function send(text) {
   if (!current) current = { id: crypto.randomUUID?.() ?? String(Date.now()) + Math.random(), title: (text.trim() || files[0].name).split("\n")[0].slice(0, 60), changed: Date.now(), turns: [] };
   running = new AbortController(); drawSend(); // no second message while this one is being saved
   current.turns.push({ role: "user", text: text.trim(), files });
-  files = []; $("input").value = ""; grow(); drawFiles();
+  const from = $("input").getBoundingClientRect(), size = parseFloat(getComputedStyle($("input")).fontSize); files = []; $("input").value = ""; grow(); drawFiles();
   current.changed = Date.now();
   await store.save(current); await loadChats();
-  await respond();
+  const answered = respond(); fly(from, size); await answered;
 }
 async function again(index) { if (running) return; current.turns.length = index; await respond(); }
 function edit(index) {
@@ -132,14 +135,10 @@ function edit(index) {
 
 // Drawing
 
-function keepBottom(action) {
-  const box = $("talk"), low = box.scrollHeight - box.scrollTop - box.clientHeight < 90;
-  action();
-  if (low) box.scrollTop = box.scrollHeight;
-}
+const say = (node, picture, text) => { node.replaceChildren(icon(picture), el("span", {}, text)); return node; };
+const small = (picture, text, action) => { const button = el("button", { type: "button", className: "plain", title: text, onclick: () => action(button) }); return say(button, picture, text); };
 function copyButton(text) {
-  const button = el("button", { type: "button", className: "plain", onclick: async () => { await navigator.clipboard.writeText(text()); button.textContent = t("copied"); setTimeout(() => { button.textContent = t("copy"); }, 1200); } }, t("copy"));
-  return button;
+  return small("copy", t("copy"), async (button) => { await navigator.clipboard.writeText(text()); say(button, "copy", t("copied")); setTimeout(() => say(button, "copy", t("copy")), 1200); });
 }
 // HTML and SVG from a model can be tried out in a frame that has no access to this page or its chats.
 setCodeBlock((language, code, closed) => {
@@ -156,53 +155,77 @@ setCodeBlock((language, code, closed) => {
   return box;
 });
 
+// The pages that the model was given, one for each site. An answer that already names addresses needs no second list.
+function sources(answer) {
+  if (/https?:\/\//.test(answer.text)) return [];
+  const given = (answer.steps || []).filter((s) => !s.failed && ["web_search", "read_page"].includes(s.name)).flatMap((s) => `${s.input}\n${s.result}`.match(/https?:\/\/[^\s)\]"'<>]+/g) || []), sites = new Map();
+  for (const url of given) if (URL.canParse(url) && !sites.has(new URL(url).hostname)) sites.set(new URL(url).hostname, url);
+  return [...sites.values()].slice(0, 5);
+}
 function drawAnswer(view, answer, live) {
-  const parts = [];
-  parts.push(el("header", {}, el("b", {}, answer.name || t("auto")), el("small", {}, answer.service || ""), live && !answer.text ? el("span", { className: "pulse", role: "status", ariaLabel: t("thinking") }) : null));
-  if (answer.thought) {
-    const open = view.querySelector("details")?.open || false;
-    parts.push(el("details", { open }, el("summary", {}, t(live && !answer.text ? "thinking" : "thought")), el("div", {}, answer.thought.slice(-20_000))));
-  }
-  if (answer.steps?.length) parts.unshift(parts.shift(), el("div", { className: "steps" }, answer.steps.map((s, i) => el("details", { open: view.querySelectorAll(".steps details")[i]?.open || false, className: s.failed ? "failed" : "" }, el("summary", {}, el("b", {}, toolName(s.name)), ` ${s.input.slice(0, 160)}`, !s.result && live ? el("span", { className: "pulse" }) : null), el("div", {}, s.result.slice(0, 4000))))));
-  parts.push(el("div", { className: "text" }, markdown(answer.text)));
-  if (answer.error) parts.push(el("p", { className: "bad", style: "white-space:pre-wrap" }, answer.error));
-  if (answer.reason === "length") parts.push(el("p", { className: "soft" }, t("cutOff")));
+  // On the left what happened, on the right what came out of it.
+  const ledger = [el("header", {}, el("b", {}, answer.name || t("auto")), el("small", {}, answer.service || ""), live && !answer.text ? el("span", { className: "pulse", role: "status", ariaLabel: t("thinking") }) : null)], body = [el("div", { className: "text" }, markdown(answer.text))];
+  if (answer.thought) ledger.push(el("details", { className: "thoughts", open: view.querySelector(".thoughts")?.open || false }, el("summary", {}, t(live && !answer.text ? "thinking" : "thought")), el("div", {}, answer.thought.slice(-20_000))));
+  const open = [...view.querySelectorAll(".steps details")].map((d) => d.open);
+  if (answer.steps?.length) ledger.push(el("div", { className: "steps" }, answer.steps.map((s, i) => el("details", { open: Boolean(open[i]), className: s.failed ? "failed" : !s.result && live ? "now" : "" }, el("summary", {}, icon(s.name), el("b", {}, toolName(s.name)), el("span", {}, ` ${s.input.slice(0, 160)}`)), el("div", {}, s.result.slice(0, 4000))))));
+  const from = live ? [] : sources(answer);
+  if (from.length) ledger.push(el("div", { className: "sources" }, from.map((url) => el("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: url }, new URL(url).hostname.replace(/^www\./, "")))));
+  if (answer.made?.length) body.push(el("div", { className: "made" }, answer.made.map((f) => el("button", { type: "button", onclick: () => saveFile(f.name.replace(/[\\/:*?"<>|]/g, " "), "text/plain", f.data) }, f.name))));
+  if (answer.error) body.push(el("p", { className: "bad", style: "white-space:pre-wrap" }, answer.error));
+  if (answer.reason === "length") body.push(el("p", { className: "soft" }, t("cutOff")));
   if (!live) {
     const facts = [answer.seconds && `${answer.seconds.toFixed(1)} s`, answer.stopped && t("stopped")].filter(Boolean).join(" · ");
-    parts.push(el("div", { className: "under" }, copyButton(() => answer.text), el("button", { type: "button", className: "plain", onclick: () => again(current.turns.findIndex((x) => x.answers?.includes(answer))) }, t("again")), facts,
-      answer.skipped.length ? el("span", { title: answer.skipped.join("\n") }, ` · ${answer.skipped.length} ${t("busy")}`) : null));
+    body.push(el("div", { className: "under" }, copyButton(() => answer.text), small("again", t("again"), () => again(current.turns.findIndex((x) => x.answers?.includes(answer)))), el("span", {}, facts),
+      answer.skipped.length ? el("span", { className: "skipped", title: answer.skipped.join("\n") }, `${answer.skipped.length} ${t("busy")}`) : null));
   }
-  view.replaceChildren(...parts);
+  view.classList.toggle("live", live);
+  view.replaceChildren(el("div", { className: "ledger" }, ledger), el("div", {}, body));
 }
 
+// Short words are set large. Chinese signs count double, they are twice as wide.
+const measure = (text) => { const n = [...text].reduce((sum, c) => sum + (c > "\u2e80" ? 2 : 1), 0); return n > 150 || text.split("\n").length > 4 ? "essay" : n > 34 ? "long" : ""; };
+// The question flies from where it was written to its place as a headline.
+function fly(from, size) {
+  const to = [...$("talk").querySelectorAll(".bubble")].at(-1); if (!to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = to.getBoundingClientRect(), k = size / parseFloat(getComputedStyle(to).fontSize); to.animate([{ transform: `translate(${from.x - box.x}px, ${from.y - box.y}px) scale(${k})` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.2, .9, .2, 1)" });
+}
+// The free models of this moment, from the lists of the services themselves.
+function drawLines() {
+  const list = providers.filter((s) => listed.has(s.id)).flatMap((s) => (models.get(s.id) || []).map((m) => ({ ...m, service: s.name }))), picked = settings.picks;
+  $("lines").hidden = !list.length; $("lines").replaceChildren(el("p", {}, `${list.length} ${t("lines")}`), el("div", {}, list.map((m) => el("button", { type: "button", className: picked.includes(pickOf(m)) ? "on" : "", title: m.service, onclick: () => { saveSettings({ picks: [picked[0] === pickOf(m) ? "auto" : pickOf(m)] }); drawPicks(); $("input").focus(); } }, m.name))));
+}
 function drawTalk() {
+  $("input").placeholder = t(current ? "more" : "hello");
+  if (document.body.classList.toggle("fresh", !current) !== Boolean($("examples").childElementCount)) grow();
   if (!current) {
-    $("talk").replaceChildren(el("div", { className: "welcome" }, el("h1", {}, t("hello")), el("p", { className: "soft" }, t("start")),
-      el("div", { className: "cards" }, examples().map((x) => el("button", { type: "button", onclick: () => send(x) }, x)))));
+    $("talk").replaceChildren(); $("examples").replaceChildren(...examples().map(([label, x]) => el("button", { type: "button", onclick: () => send(x) }, el("small", {}, label), x))); drawLines();
     return;
   }
+  $("examples").replaceChildren();
   $("talk").replaceChildren(...current.turns.map((turn, index) => {
-    if (turn.role === "user") return el("div", { className: "turn user" }, turn.files.map((f) => f.kind === "image" ? el("img", { src: f.data, alt: f.name }) : el("span", { className: "file" }, f.name)), turn.text ? el("div", { className: "bubble" }, turn.text) : null,
-      el("div", { className: "under" }, copyButton(() => turn.text), el("button", { type: "button", className: "plain", onclick: () => edit(index) }, t("edit"))));
+    if (turn.role === "user") return el("div", { className: "turn user" }, turn.files.map((f) => f.kind === "image" ? el("img", { src: f.data, alt: f.name }) : el("span", { className: "file" }, f.name)), turn.text ? el("div", { className: `bubble ${measure(turn.text)}` }, turn.text) : null,
+      el("div", { className: "under" }, copyButton(() => turn.text), small("pen", t("edit"), () => edit(index))));
     const box = el("div", { className: turn.answers.length > 1 ? "turn many" : "turn", style: `--n:${turn.answers.length}` });
     for (const answer of turn.answers) { const view = el("article", { className: "answer" }); drawAnswer(view, answer, Boolean(running) && !answer.done && index === current.turns.length - 1); box.append(view); }
     return box;
   }));
-  $("talk").scrollTop = $("talk").scrollHeight;
+  // The last question stands at the top, its answer grows below it.
+  const last = [...$("talk").querySelectorAll(".user")].at(-1); $("talk").scrollTop = last ? last.offsetTop - $("talk").offsetTop : 0;
 }
-function drawSend() { $("send").textContent = t(running ? "stop" : "send"); }
+function drawSend() { say($("send"), running ? "stop" : "up", t(running ? "stop" : "send")).title = t(running ? "stop" : "send"); }
 function drawFiles() { $("files").replaceChildren(...files.map((f, i) => el("span", { className: "file" }, f.kind === "image" ? el("img", { src: f.data, alt: "" }) : null, f.name, el("button", { type: "button", className: "plain", ariaLabel: t("remove"), onclick: () => { files.splice(i, 1); drawFiles(); } }, "✕")))); }
 function drawPicks() {
+  queueMicrotask(() => { if (!current) drawLines(); });
   const set = (picks) => { saveSettings({ picks }); drawPicks(); };
   settings.picks = settings.picks.map((p) => (p === "auto" || modelOf(p) || !listed.has(p.split("::")[0]) ? p : "auto"));
   $("picks").replaceChildren(...settings.picks.map((p, i) => {
     const m = modelOf(p);
-    return el("span", { className: "pick" }, el("button", { type: "button", onclick: () => modelDialog((next) => set(settings.picks.with(i, next))) }, p === "auto" ? t("auto") : m?.name || p.split("::")[1], el("small", {}, p === "auto" ? t("autoText") : service(p.split("::")[0])?.name || "")),
+    return el("span", { className: "pick" }, el("button", { type: "button", onclick: () => modelDialog((next) => set(settings.picks.with(i, next))) }, p === "auto" ? t("auto") : m?.name || p.split("::")[1], el("small", {}, p === "auto" ? "" : service(p.split("::")[0])?.name || ""), icon("down")),
       settings.picks.length > 1 ? el("button", { type: "button", className: "plain", ariaLabel: t("removeModel"), onclick: () => set(settings.picks.toSpliced(i, 1)) }, "✕") : null);
-  }), settings.picks.length < MOST_PICKS ? el("button", { type: "button", id: "add", onclick: () => modelDialog((next) => set([...settings.picks, next])) }, settings.picks.length > 1 ? `+ ${t("addModel")}` : `+ ${t("compare")}`) : "");
+  }), settings.picks.length < MOST_PICKS ? say(el("button", { type: "button", id: "add", className: "plain", onclick: () => modelDialog((next) => set([...settings.picks, next])) }), "columns", t(settings.picks.length > 1 ? "addModel" : "compare")) : "");
 }
 async function loadChats() {
-  all = await store.all();
+  all = await store.all(); say($("menu"), "menu", t("menu")); if (all.length) $("menu").lastElementChild.append(el("sup", {}, String(all.length))); $("menu").ariaLabel = t("menu");
   $("chats").replaceChildren(...all.map((c) => el("div", { className: c.id === current?.id ? "now" : "" }, el("button", { type: "button", title: c.title, onclick: () => show(c) }, c.title),
     el("button", { type: "button", ariaLabel: `${t("remove")}: ${c.title}`, onclick: () => ask(t("removeAsk"), c.title, t("remove"), async () => { removed.add(c.id); await store.remove(c.id); if (c.id === current?.id) show(null); else loadChats(); }) }, "✕"))));
 }
@@ -281,17 +304,17 @@ async function take(list) {
 // Start
 
 function note(text, bad = false) { $("notice").textContent = text; $("notice").className = bad ? "bad" : ""; }
-function grow() { $("input").style.height = "auto"; $("input").style.height = `${$("input").scrollHeight}px`; }
+function grow() { $("input").className = measure($("input").value); $("input").style.height = "auto"; $("input").style.height = `${$("input").scrollHeight}px`; }
 function start() {
   document.documentElement.lang = languageCode();
   document.documentElement.classList.toggle("dark", settings.theme ? settings.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-  $("new").textContent = `+ ${t("newChat")}`; $("services").textContent = t("services"); $("settings").textContent = t("settings"); $("menu").ariaLabel = t("menu");
-  $("tools").textContent = t("tools"); $("tools").title = t("toolsText"); $("tools").ariaPressed = String(settings.tools);
-  $("attach").textContent = "＋"; $("attach").title = $("attach").ariaLabel = t("attach"); $("input").placeholder = $("input").ariaLabel = t("message");
+  say($("new"), "plus", t("newChat")); say($("services"), "leaf", t("services")); say($("settings"), "gear", t("settings")); $("side").querySelector("h2").textContent = t("menu"); say($("shade"), "close", t("close"));
+  say($("tools"), "tools", t("tools")); $("tools").title = t("toolsText"); $("tools").ariaPressed = String(settings.tools);
+  $("attach").replaceChildren(icon("plus")); $("attach").title = $("attach").ariaLabel = t("attach"); $("input").ariaLabel = t("message");
   note(t("privacy")); drawPicks(); drawTalk(); drawSend(); loadChats();
 }
 $("new").onclick = () => show(null); $("services").onclick = servicesDialog; $("settings").onclick = settingsDialog;
-$("menu").onclick = () => document.body.classList.toggle("open"); $("shade").onclick = () => document.body.classList.remove("open");
+$("menu").onclick = () => document.body.classList.add("open"); addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("open"); }); $("shade").onclick = () => document.body.classList.remove("open");
 $("write").onsubmit = (e) => { e.preventDefault(); if (running) running.abort(); else send($("input").value); };
 $("input").oninput = grow;
 $("input").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send($("input").value); } };
