@@ -63,7 +63,7 @@ if (what === "check") {
     await page.getByRole("button", { name: "Run", exact: true }).first().click(); const button = page.frameLocator("iframe").locator("button").first();
     await button.click(); await button.click(); return /2/.test(await page.frameLocator("iframe").locator("body").innerText());
   });
-  await page.click("#new"); await page.click("#add"); await page.fill("#find", "qwen"); await page.locator(".models button").first().click();
+  await page.click("#new"); await page.click("#compare"); await page.locator("#picks button", { hasText: "Nemotron 3.5" }).click();
   await step("two models side by side", () => type("Capital of Australia? One word."), (x) => (x.match(/Canberra/g) || []).length === 2);
   await page.reload(); await page.waitForTimeout(3000);
   const kept = await page.locator("#chats > div").count(); if (kept !== 8) bad.push(`chats kept: ${kept}`);

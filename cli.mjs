@@ -6,10 +6,10 @@ import { createEndpoint, PORT, AUTO } from "./src/endpoint.js";
 
 const HELP = `nokey: free AI models for the tools on your computer. No account, no key.
 
+  nokey                     a free endpoint and the chat page at http://localhost:${PORT}
   nokey claude              starts Claude Code with free models
   nokey opencode            starts OpenCode with free models
   nokey PROGRAM ...         starts any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
-  nokey                     only the address, for tools with a settings page: http://127.0.0.1:${PORT}/v1
   nokey models              lists the free models
 
   --port 5000               another port          (options come first: nokey --port 5000 claude)
@@ -41,12 +41,12 @@ function surroundings(address) {
 let refused = 0; const answered = new Map(), quiet = Boolean(program);
 const server = createEndpoint({ only, log: (line, model) => { if (model) answered.set(model, (answered.get(model) || 0) + 1); else refused++; if (!quiet) console.error(line); } });
 await new Promise((ready) => { server.once("error", (e) => stop(e.code === "EADDRINUSE" ? `Port ${port} is taken. Is nokey running already? Otherwise: nokey --port ${port + 1}` : e.message)); server.listen(port, "127.0.0.1", ready); });
-const address = `http://127.0.0.1:${server.address().port}`, close = () => { server.close(); server.closeAllConnections(); };
+const address = `http://127.0.0.1:${server.address().port}`, local = address.replace("127.0.0.1", "localhost"), close = () => { server.close(); server.closeAllConnections(); };
 const list = program && program !== "models" && !only.length ? [] : (await (await fetch(`${address}/v1/models`)).json()).data;
-for (const name of only) if (!list.some((m) => m.id === name || m.id.endsWith(`/${name}`))) stop(`There is no free model "${name}". See: nokey models`);
+for (const name of only) if (!list.some((m) => m.id === name || m.id.slice(m.id.indexOf("/") + 1) === name)) stop(`There is no free model "${name}". See: nokey models`);
 
 if (program === "models") { for (const m of list) if (m.id !== AUTO) console.log(`${m.id.padEnd(58)} ${m.name}`); close(); }
-else if (!program) console.log(`Free models for your tools: ${list.length - 1}\n\n  Address  ${address}/v1   (OpenAI format)\n           ${address}      (Anthropic format)\n  Model    ${AUTO}\n  Key      any word\n\nLeave this window open. The services may keep what you ask: nothing private.`);
+else if (!program) console.log(`nokey: ${list.length - 1} free models\n\n  Chat page  ${local}\n  OpenAI     ${local}/v1\n  Anthropic  ${local}\n  Model      ${AUTO}\n  Key        any word\n\nLeave this window open. The services may keep what you ask: nothing private.`);
 else {
   console.error("nokey: free models. The services may keep what the tool sends, your code too: nothing private.");
   const { claude, all } = surroundings(address);

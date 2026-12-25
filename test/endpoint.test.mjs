@@ -3,11 +3,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer, request as rawRequest } from "node:http";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createEndpoint } from "../src/endpoint.js";
-import { localOnly, readModels } from "../src/providers.js";
+import { localOnly, providers, readModels } from "../src/providers.js";
 
 const listen = (server) => new Promise((ready) => server.listen(0, "127.0.0.1", () => ready(`http://127.0.0.1:${server.address().port}`)));
 const chunk = (delta, more = {}) => `data: ${JSON.stringify({ model: "real-one", choices: [{ index: 0, delta }], ...more })}\n\n`;
@@ -61,7 +61,42 @@ test("a web page or another address cannot use it", async (t) => {
 test("when the tool hangs up, the service is no longer kept busy", async (t) => {
   let closed; const ended = new Promise((r) => { closed = r; }), { ask } = await world(t, { slow: { answer: (r) => { r.on("close", closed); r.writeHead(200); r.write(chunk({ content: "a" })); } } }), r = await ask({ stream: true }); await r.body.cancel(); await ended;
 });
-test("a question that is not one", async (t) => { const { address } = await world(t, { fine }), post = (body) => fetch(`${address}/v1/chat/completions`, { method: "POST", body }); assert.equal((await post("{")).status, 400); assert.equal((await post("{}")).status, 400); assert.equal((await fetch(address)).status, 404); });
+test("a question that is not one", async (t) => { const { address } = await world(t, { fine }), post = (body) => fetch(`${address}/v1/chat/completions`, { method: "POST", body }); assert.equal((await post("{")).status, 400); assert.equal((await post("{}")).status, 400); assert.equal((await fetch(`${address}/else`)).status, 404); });
+test("the page itself is at the same address, by both names of this computer", async (t) => {
+  const { address } = await world(t, { fine }), r = await fetch(address), text = await r.text(); assert.equal(r.status, 200); assert.match(r.headers.get("content-type"), /text\/html/); assert.match(text, /<title>nokey<\/title>/); assert.equal((await fetch(address.replace("127.0.0.1", "localhost"))).status, 200);
+});
+test("a service without a list is asked by its fixed entry, last, and gets no key", async (t) => {
+  const asked = [], upstream = createServer(async (q, r) => { let text = ""; for await (const part of q) text += part; asked.push([q.url, q.headers.authorization, JSON.parse(text).model]); r.writeHead(200, { "content-type": "application/json" }); r.end(JSON.stringify({ model: "glm", choices: [{ message: { content: "reserve" } }] })); }), base = await listen(upstream);
+  const full = createServer((q, r) => (q.url === "/models" ? json(r, 200, { data: [{ id: "a" }, { id: "b" }] }) : json(r, 429, { error: { message: "limit" } }))), first = await listen(full);
+  const endpoint = createEndpoint({ services: [{ ...providers.find((p) => p.fixed), base }, { id: "k", name: "K", base: first, free: () => true, best: [] }] }), address = await listen(endpoint); t.after(() => { for (const s of [upstream, full, endpoint]) { s.close(); s.closeAllConnections(); } });
+  const r = await fetch(`${address}/v1/chat/completions`, { method: "POST", headers: { authorization: "Bearer secret" }, body: JSON.stringify({ model: "auto", messages: [{ role: "user", content: "hi" }] }) }); assert.equal((await r.json()).choices[0].message.content, "reserve"); assert.equal(r.headers.get("x-nokey-model"), "glm"); assert.deepEqual(asked, [["/chat/completions", undefined, "auto/free"]]);
+});
+test("a request nobody can read does not end the endpoint", async (t) => {
+  const { address, ask } = await world(t, { fine }), raw = (path, host) => new Promise((done, no) => { const r = rawRequest(address, { path, headers: { host } }, (x) => { x.resume(); done(x.statusCode); }); r.on("error", no); r.end(); });
+  assert.equal(await raw("//", "evil.example"), 403); assert.equal(await raw("//", "localhost"), 400); assert.equal(await raw("http://[", "localhost"), 400); assert.equal((await ask({})).status, 200);
+});
+test("a list that failed is asked for again soon, though another service has a fixed entry", async (t) => {
+  let up = false; const later = createServer((q, r) => (up ? json(r, 200, { data: [{ id: "a" }] }) : json(r, 500, {}))), base = await listen(later), endpoint = createEndpoint({ services: [{ id: "k", name: "K", base, free: () => true, best: [] }, providers.find((p) => p.fixed)], retry: 50 }), address = await listen(endpoint); t.after(() => { for (const s of [later, endpoint]) { s.close(); s.closeAllConnections(); } });
+  const ids = async () => (await (await fetch(`${address}/v1/models`)).json()).data.map((m) => m.id); assert.deepEqual(await ids(), ["auto", "jarvisclaw/auto/free"]); up = true; await new Promise((r) => setTimeout(r, 80)); assert.deepEqual(await ids(), ["auto", "k/a", "jarvisclaw/auto/free"]);
+});
+test("a service that does not even send its list holds up nobody a second time", async (t) => {
+  let lists = 0; const silent = createServer(() => {}), good = createServer((q, r) => { lists++; json(r, 200, { data: [{ id: "a" }] }); }), service = async (id, server) => ({ id, name: id, base: await listen(server), free: () => true, best: [] }), endpoint = createEndpoint({ services: [await service("x", silent), await service("y", good)], retry: 30, listPatience: 300 }), address = await listen(endpoint); t.after(() => { for (const s of [silent, good, endpoint]) { s.close(); s.closeAllConnections(); } });
+  const took = async () => { const began = Date.now(), { data } = await (await fetch(`${address}/v1/models`)).json(); assert.deepEqual(data.map((m) => m.id), ["auto", "y/a"]); return Date.now() - began; }; assert.ok(await took() >= 290); await new Promise((r) => setTimeout(r, 60)); assert.ok(await took() < 150); assert.equal(lists, 1);
+});
+test("a silent service: its other models wait behind the other services, but before the reserve; the person's own order stays", async (t) => {
+  const asked = [], make = async (id, answer, ids, more) => { const server = createServer(async (q, r) => { if (q.url === "/models") return json(r, 200, { data: ids.map((x) => ({ id: x })) }); let text = ""; for await (const part of q) text += part; const { model } = JSON.parse(text); asked.push(model); answer(r, model); }), base = await listen(server); t.after(() => { server.close(); server.closeAllConnections(); }); return { id, name: id, base, free: () => true, best: [], ...more }; };
+  const good = (r) => json(r, 200, { choices: [{ message: { content: "ok" } }] }), services = [await make("x", (r, m) => { if (m === "x3") good(r); }, ["x1", "x2", "x3"]), await make("y", (r) => json(r, 429, {}), ["y1", "y2"]), await make("z", good, ["z1"], { reserve: true })];
+  for (const [only, wanted] of [[[], ["x1", "y1", "y2", "x2", "x3"]], [["x1", "x3", "y1"], ["x1", "x3"]]]) { const endpoint = createEndpoint({ patience: 200, services, only }), address = await listen(endpoint); asked.length = 0; const r = await fetch(`${address}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: "hi" }] }) }); assert.equal(r.status, 200); assert.deepEqual(asked, wanted); endpoint.close(); endpoint.closeAllConnections(); }
+});
+test("a service that is back answers the first question that needs it", async (t) => {
+  let up = false; const main = createServer(async (q, r) => { if (q.url === "/models") return up ? json(r, 200, { data: [{ id: "a", supported_parameters: ["tools"] }] }) : json(r, 500, {}); for await (const part of q); json(r, 200, { choices: [{ message: { content: "ok" } }] }); }), small = createServer((q, r) => json(r, 200, { data: [{ id: "b" }] })), service = async (id, server, more) => ({ id, name: id, base: await listen(server), free: () => true, best: [], ...more });
+  const endpoint = createEndpoint({ services: [await service("k", main), await service("o", small, { plain: true })], retry: 40 }), address = await listen(endpoint); t.after(() => { for (const s of [main, small, endpoint]) { s.close(); s.closeAllConnections(); } });
+  const ask = (more) => fetch(`${address}/v1/chat/completions`, { method: "POST", body: JSON.stringify({ messages: [{ role: "user", content: "hi" }], ...more }) }).then((r) => r.status); assert.equal(await ask({ tools: [{ type: "function" }] }), 503); up = true; await new Promise((r) => setTimeout(r, 60)); assert.equal(await ask({ tools: [{ type: "function" }] }), 200); assert.equal(await ask({ model: "k/a" }), 200);
+});
+test("the package holds everything that the command needs, the page too", () => {
+  const { status, stdout } = spawnSync("npm", ["pack", "--dry-run", "--json"], { encoding: "utf8" }); assert.equal(status, 0); const names = JSON.parse(stdout)[0].files.map((f) => f.path);
+  const wanted = new Set(["cli.mjs"]); for (const name of wanted) for (const [, next] of readFileSync(name, "utf8").matchAll(/from "(\.[^"]+)"/g)) wanted.add(join(dirname(name), next)); wanted.add("nokey.html"); for (const name of wanted) assert.ok(names.includes(name), name); assert.ok(wanted.size > 5);
+});
 test("BlockRun: only what it marks as free, and only here", () => {
   const list = [{ id: "a", billing_mode: "free", pricing: { input: 0, output: 0 }, capabilities: { vision: true } }, { id: "b", billing_mode: "paid", pricing: { input: 1, output: 1 } }, { id: "c", billing_mode: "free", pricing: { input: 0, output: 2 } }, { id: "d-free" }];
   assert.deepEqual(readModels(localOnly[0], { data: list }).map((m) => [m.id, m.sees]), [["a", true]]);
@@ -108,7 +143,7 @@ test("Claude Code's own model names get a free model, and errors come in its for
 const cli = (words, env = {}) => { const { status, stdout, stderr } = spawnSync("node", ["cli.mjs", ...words], { env: { PATH: process.env.PATH, HOME: "/nowhere", ...env }, encoding: "utf8" }); return { status, stdout, stderr }; };
 test("a program is started with the address, without the person's keys, and its result is passed on", () => {
   const show = `const e = process.env; fetch(e.ANTHROPIC_BASE_URL + "/").then((r) => { console.log(JSON.stringify([r.status, e.OPENAI_BASE_URL === e.ANTHROPIC_BASE_URL + "/v1", e.OPENAI_API_KEY, e.ANTHROPIC_API_KEY, e.ANTHROPIC_MODEL, JSON.parse(e.OPENCODE_CONFIG_CONTENT).model, process.argv[2]])); process.exit(7); })`;
-  const { status, stdout, stderr } = cli(["node", "-e", show, "x", "--port"], { OPENAI_API_KEY: "sk-mine", ANTHROPIC_API_KEY: "sk-mine" }); assert.equal(status, 7, stderr); assert.deepEqual(JSON.parse(stdout), [404, true, "nokey", "", "auto", "nokey/auto", "--port"]); assert.match(stderr, /asked nokey nothing/);
+  const { status, stdout, stderr } = cli(["node", "-e", show, "x", "--port"], { OPENAI_API_KEY: "sk-mine", ANTHROPIC_API_KEY: "sk-mine" }); assert.equal(status, 7, stderr); assert.deepEqual(JSON.parse(stdout), [200, true, "nokey", "", "auto", "nokey/auto", "--port"]); assert.match(stderr, /asked nokey nothing/);
 });
 test("Claude Code gets the address before the person's own settings, and asks before it acts", () => {
   const place = mkdtempSync(join(tmpdir(), "nokey-")), program = join(place, "claude"); writeFileSync(program, "#!/bin/sh\nprintf '%s\\n' \"$@\"\n", { mode: 0o755 });

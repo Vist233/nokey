@@ -1,6 +1,6 @@
 {
   "name": "nokey",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "private": true,
   "description": "Free AI without an account or a key: a page in one HTML file, and free models for the tools on your computer.",
   "bin": {
@@ -11,7 +11,8 @@
     "src/endpoint.js",
     "src/messages.js",
     "src/providers.js",
-    "src/api.js"
+    "src/api.js",
+    "nokey.html"
   ],
   "engines": {
     "node": ">=22.1"

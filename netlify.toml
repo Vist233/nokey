@@ -1,0 +1,4 @@
+# The page is finished; nothing has to be built.
+[build]
+  publish = "."
+  command = ""

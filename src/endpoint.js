@@ -1,12 +1,14 @@
-// Free models for the tools on the person's own computer, in the OpenAI format (http://127.0.0.1:4141/v1) and in the Anthropic format (http://127.0.0.1:4141).
+// Free models for the tools on the person's own computer, and the page itself at /, in the OpenAI format (http://127.0.0.1:4141/v1) and in the Anthropic format (http://127.0.0.1:4141).
 // It passes questions on to the services of providers.js and needs no key.
 import { createServer } from "node:http";
-import { providers, localOnly, readModels, autoOrder } from "./providers.js";
-import { failure, ServiceError } from "./api.js";
+import { readFile } from "node:fs/promises";
+import { providers, localOnly, readModels, autoOrder, othersFirst } from "./providers.js";
+import { failure, listModels, ServiceError } from "./api.js";
 import { toChat, toMessage, toEvents, toError } from "./messages.js";
 
 export const PORT = 4141, AUTO = "auto";
-const PATIENCE = 45_000, LIST_LIFE = 3_600_000, MOST_BYTES = 40_000_000, LETTERS_PER_TOKEN = 3;
+const PATIENCE = 45_000, LIST_LIFE = 3_600_000, LIST_AGAIN = 10_000, MOST_BYTES = 40_000_000, LETTERS_PER_TOKEN = 3;
+const PAGE = new URL("../nokey.html", import.meta.url); // the chat page, so that one command gives everything
 export const nameOf = (m) => `${m.provider}/${m.id}`;
 
 // What a question needs from a model.
@@ -37,19 +39,25 @@ async function beginning(reader) {
   }
 }
 
-export function createEndpoint({ services = [...providers, ...localOnly], only = [], log = () => {}, patience = PATIENCE } = {}) {
-  const resting = new Map(); let known = null, loaded = 0;
+export function createEndpoint({ services = [...providers, ...localOnly], only = [], log = () => {}, patience = PATIENCE, listPatience = 15_000, retry = LIST_AGAIN } = {}) {
+  const resting = new Map(), lists = new Map(services.map((s) => [s.id, { models: [], until: 0, coming: null }]));
+  // Each service's list is asked for on its own. A question waits for lists only while no service but the reserve is known; later they are renewed behind its back.
+  function renew(s) {
+    const list = lists.get(s.id); if (list.until > Date.now()) return;
+    return list.coming ??= listModels(s, { signal: AbortSignal.timeout(listPatience) }).then((answer) => { list.models = readModels(s, answer); list.until = Date.now() + LIST_LIFE; }).catch((error) => { list.until = Date.now() + retry; log(`${s.name}: no list of models (${error.message})`); }).finally(() => { list.coming = null; });
+  }
   async function models() {
-    if (known && Date.now() - loaded < LIST_LIFE) return known;
-    const lists = await Promise.all(services.map(async (s) => {
-      try { const r = await fetch(`${s.base}/models`, { signal: AbortSignal.timeout(15_000) }); if (!r.ok) throw await failure(r); return readModels(s, await r.json()); }
-      catch (error) { log(`${s.name}: no list of models (${error.message})`); return known?.filter((m) => m.provider === s.id) || []; }
-    }));
-    known = lists.flat(); loaded = known.length ? Date.now() : 0;
-    return known;
+    const coming = services.map(renew);
+    if (!services.some((s) => !s.reserve && lists.get(s.id).models.length)) await Promise.all(coming);
+    return services.flatMap((s) => lists.get(s.id).models);
   }
   async function choose(body) {
-    const all = await models();
+    try { return pick(await models(), body); } catch (error) {
+      const coming = [...lists.values()].map((list) => list.coming).filter(Boolean); if (!coming.length) throw error;
+      await Promise.all(coming); return pick(await models(), body); // perhaps a service has just come back
+    }
+  }
+  function pick(all, body) {
     if (body.model && body.model !== AUTO && !/^claude-/.test(body.model)) {
       const one = all.find((m) => nameOf(m) === body.model) || all.find((m) => m.id === body.model);
       if (!one) throw new ServiceError(`There is no free model "${body.model}". GET /v1/models lists them; "auto" picks one.`, 404, 0);
@@ -87,6 +95,7 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
         if (gone.signal.aborted) return;
         resting.set(nameOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : [401, 402, 403, 404].includes(error.status) ? LIST_LIFE : 30_000)));
         tried.push({ name: nameOf(model), why: error.message, full: error.status === 429 }); log(`  ${nameOf(model)}: ${error.message}`);
+        if (error.status === 504 && !only.length) othersFirst(options, model, services);
         if (options.length === 1) throw error.status === 429 ? used() : error;
         continue;
       }
@@ -102,10 +111,12 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
     throw tried.some((t) => t.full) ? used() : new ServiceError(`None of the free models answers at the moment. Try again in a minute.\n${tried.map((t) => `${t.name}: ${t.why}`).join("\n")}`, 503, 60_000);
   }
   return createServer(async (request, response) => {
-    const { pathname } = new URL(request.url, "http://x");
+    const pathname = URL.parse(request.url, "http://x")?.pathname ?? "";
     try {
       // Only programs of this computer: no other address, and no web page the person happens to visit.
       if (!isHere(request.headers.host) || (request.headers.origin && !isHere(URL.parse(request.headers.origin)?.host))) throw new ServiceError("Only programs on this computer may ask.", 403, 0);
+      if (!pathname) throw new ServiceError("This address cannot be read.", 400, 0);
+      if (request.method === "GET" && pathname === "/") { const page = await readFile(PAGE); response.writeHead(200, { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY" }); return response.end(page); }
       if (request.method === "GET" && /^(\/v1)?\/models\/?$/.test(pathname)) return send(response, 200, { object: "list", data: [{ id: AUTO, object: "model", owned_by: "nokey" }, ...(await models()).map((m) => ({ id: nameOf(m), object: "model", owned_by: m.provider, name: m.name, context_length: Math.floor(m.room) }))] });
       if (request.method === "POST" && /^(\/v1)?\/chat\/completions\/?$/.test(pathname)) return await complete(await bodyOf(request), response);
       if (request.method === "POST" && pathname === "/v1/messages") return await complete(toChat(await bodyOf(request)), response, true);

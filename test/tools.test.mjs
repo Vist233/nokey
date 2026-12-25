@@ -56,6 +56,11 @@ for (const kind of (process.env.BROWSERS || "chromium").split(",")) {
     assert.equal(await load(), "sum\n42"); await say(page, "second"); assert.match(await page.locator(".text").last().innerText(), /done 6/);
     await page.reload(); await page.click("#menu"); await page.locator("#chats button").first().click(); assert.equal(await load(), "sum\n42"); assert.deepEqual(errors, []);
   });
+  test(`${kind}: a page that the model hands over as a file can be run, too, and only once`, async () => {
+    const code = "save('game.html', '\\\\n'.repeat(5000) + '<b>hi</b><script>document.body.append(\\' there\\')<\\/script>')", { page, errors } = await open((b) => last(b).role === "tool" ? stream({ content: JSON.stringify(b.messages).includes("twice") ? "Here:\n```html\n<i>text</i>\n```" : "Here it is." }) : use("run_code", { code }));
+    await say(page, "a game"); assert.ok((await page.locator(".page").boundingBox()).height < 420); await page.getByRole("button", { name: "Run", exact: true }).click(); await page.frameLocator("iframe").getByText("hi there").waitFor(); assert.equal(await page.locator(".made button").count(), 1);
+    await page.click("#new"); await say(page, "twice"); assert.equal(await page.getByRole("button", { name: "Run", exact: true }).count(), 1); assert.deepEqual(errors, []);
+  });
   test(`${kind}: a long file is not sent; the model finds the line in it`, async () => {
     const { page, asked } = await open((b) => last(b).role === "tool" ? stream({ content: /Lindgren \d+/.exec(last(b).content)[0] }) : use("search_files", { words: "Lindgren" }));
     const long = `${"nothing here\n".repeat(4000)}Invoice Lindgren 4471\n${"nothing here\n".repeat(4000)}`; await page.setInputFiles("#file", { name: "bills.txt", mimeType: "text/plain", buffer: Buffer.from(long) }); await page.locator("#files .file").waitFor();
@@ -76,9 +81,9 @@ for (const kind of (process.env.BROWSERS || "chromium").split(",")) {
   test(`${kind}: a small phone: the first page and a chat fit, the input is one line in a chat`, async () => {
     const { page, errors } = await open(() => stream({ content: "word ".repeat(400) })); await page.setViewportSize({ width: 320, height: 568 });
     const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight); assert.ok(await fits()); const tall = (await page.locator("#input").boundingBox()).height;
-    await page.locator("#examples button").first().click(); await page.locator(".answer .under").waitFor(); assert.ok(await fits()); assert.ok((await page.locator("#input").boundingBox()).height < tall - 15); assert.ok(!(await page.locator("#examples").isVisible()));
+    await say(page, "hi"); await page.locator(".answer .under").waitFor(); assert.ok(await fits()); assert.ok((await page.locator("#input").boundingBox()).height < tall - 15);
     const send = await page.locator("#send").boundingBox(); assert.ok(send.y + send.height <= 568 && send.x + send.width <= 320);
-    await page.click("#new"); assert.ok(await page.locator("#examples button").first().isVisible()); assert.ok((await page.locator("#input").boundingBox()).height >= tall - 1); assert.deepEqual(errors, []);
+    await page.click("#new"); assert.ok((await page.locator("#input").boundingBox()).height >= tall - 1); assert.deepEqual(errors, []);
   });
   test(`${kind}: the question becomes a headline at the top, long ones are set smaller, and stays there while the answer grows`, async () => {
     const { page } = await open(() => stream({ content: "word ".repeat(1500) })); await say(page, "Why?"); const size = (n) => page.locator(".bubble").nth(n).evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), top = () => page.evaluate(async () => { await Promise.all([...document.querySelectorAll(".bubble")].flatMap((e) => e.getAnimations()).map((x) => x.finished)); return [...document.querySelectorAll(".bubble")].at(-1).getBoundingClientRect().top - document.querySelector("#talk").getBoundingClientRect().top; });

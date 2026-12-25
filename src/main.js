@@ -1,11 +1,11 @@
-import { providers, firstModels, readModels, autoOrder } from "./providers.js";
+import { providers, firstModels, readModels, autoOrder, strongModels, shortName, othersFirst } from "./providers.js";
 import { listModels } from "./api.js";
 import { conversation, work } from "./agent.js";
 import { toolsFor, toolSystem } from "./tools.js";
 import { markdown, setCodeBlock } from "./markdown.js";
 import { chats as store, isChat, onTrouble, settings, saveSettings } from "./store.js";
 import { icon } from "./icons.js";
-import { t, pick, examples, languageCode, toolName } from "./text.js";
+import { t, pick, languageCode, toolName } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, props = {}, ...children) {
@@ -21,7 +21,7 @@ const PATIENCE_AUTO = 20_000, PATIENCE = 90_000; // how long a silent model is w
 const MOST_PICKS = 4, IMAGE_SIDE = 1536, TEXT_LIMIT = 5_000_000, SENT_LIMIT = 200_000;
 const GONE = [401, 402, 403, 404]; // the model is no longer free or no longer there
 const removed = new Set();
-let all = [], current = null, files = [], running = null;
+let all = [], current = null, files = [], running = null, comparing = settings.picks.length > 1;
 const models = new Map(providers.map((s) => [s.id, firstModels.filter((m) => m.provider === s.id)])), problems = new Map(), listed = new Set(), resting = new Map(); // resting: model -> time when it may be tried again
 
 // Services and models
@@ -31,11 +31,16 @@ const everyService = () => [...providers, custom()].filter(Boolean);
 const service = (id) => everyService().find((s) => s.id === id);
 const usableModels = () => everyService().flatMap((s) => models.get(s.id) || []);
 const pickOf = (m) => `${m.provider}::${m.id}`;
-const modelOf = (p) => usableModels().find((m) => pickOf(m) === p);
+// Until the list of a service has arrived, a model that was chosen earlier is believed to be there.
+function modelOf(p) {
+  const known = usableModels().find((m) => pickOf(m) === p), [provider, id] = p.split("::"), s = service(provider);
+  return known || (s && id && !listed.has(provider) ? { provider, id, name: shortName(s, id) || id } : undefined);
+}
 
 async function loadModels(s) {
-  try { models.set(s.id, readModels(s, await listModels(s))); listed.add(s.id); problems.delete(s.id); } catch (error) { problems.set(s.id, error.message); }
-  if (!running) drawPicks();
+  const there = () => service(s.id)?.base === s.base; // the person may have removed or changed their server meanwhile
+  try { const list = readModels(s, await listModels(s)); if (!there()) return; models.set(s.id, list); listed.add(s.id); problems.delete(s.id); } catch (error) { if (!there()) return; problems.set(s.id, error.message); }
+  drawPicks();
 }
 
 // Answers
@@ -45,27 +50,28 @@ function content(turn) {
   const images = turn.files.filter((f) => f.kind === "image");
   return images.length ? [{ type: "text", text }, ...images.map((f) => ({ type: "image_url", image_url: { url: f.data } }))] : text;
 }
-// Each column of a comparison remembers its own earlier answers.
-function history(turns, column) {
+// Each model of a comparison remembers its own earlier answers; one that is new goes on from the first.
+const answerOf = (turn, pick) => turn.answers.find((a) => a.pick === pick) || turn.answers[0];
+function history(turns, pick) {
   const messages = settings.system ? [{ role: "system", content: settings.system }] : [];
   for (const turn of turns) {
     if (turn.role === "user") messages.push({ role: "user", content: content(turn) });
-    else { const a = turn.answers[column] || turn.answers[0]; if (a.text) messages.push({ role: "assistant", content: a.text }); else messages.pop(); }
+    else { const a = answerOf(turn, pick); if (a.text) messages.push({ role: "assistant", content: a.text }); else messages.pop(); }
   }
   return messages;
 }
 
 // The text files of a chat: what the person attached and what earlier answers made. A newer file replaces an older one of the same name.
-const filesUntil = (turns, column) => [...new Map(turns.flatMap((x) => x.files || (x.answers[column] || x.answers[0]).made || []).filter((f) => f.kind === "text").map((f) => [f.name, f])).values()];
+const filesUntil = (turns, pick) => [...new Map(turns.flatMap((x) => x.files || answerOf(x, pick).made || []).filter((f) => f.kind === "text").map((f) => [f.name, f])).values()];
 const LONGEST_LEAD = 400;
 const LONG_FILE = 20_000; // characters; a longer file is not sent, the model searches in it
 const isLong = (f) => f.kind === "text" && f.data.length > LONG_FILE;
 async function answerOne(answer, messages, textFiles, sight, signal, changed) {
   const log = await conversation(messages), keep = (name, data) => { answer.made = [...(answer.made || []).filter((f) => f.name !== name), { kind: "text", name, data }]; changed(); }, tools = settings.tools ? toolsFor(textFiles, keep) : [], toolless = new Set();
   const auto = answer.pick === "auto", now = Date.now();
-  let options = auto ? autoOrder(everyService(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
+  let options = auto ? autoOrder(everyService(), usableModels(), sight, { tools: settings.tools, letters: messages.reduce((n, m) => n + (typeof m.content === "string" ? m.content : m.content.map((c) => c.text ?? "").join("")).length, 0) }) : [modelOf(answer.pick)].filter(Boolean);
   if (auto) { const awake = options.filter((m) => (resting.get(pickOf(m)) || 0) < now); options = awake.length ? awake : options; }
-  if (!options.length) throw new Error(t(sight ? "noSight" : "noModel"));
+  if (!options.length) throw new Error(t(!sight ? "noModel" : usableModels().some((m) => m.sees) ? "tooLong" : "noSight"));
   let last;
   for (let i = 0; i < options.length; i++) {
     const model = options[i], s = service(model.provider), started = performance.now();
@@ -88,7 +94,7 @@ async function answerOne(answer, messages, textFiles, sight, signal, changed) {
     } catch (error) {
       if (signal.aborted) { answer.stopped = true; return; }
       if (error.status === 400 && usable.length && /tool|function/i.test(error.message)) { toolless.add(model); i--; continue; }
-      last = error;
+      last = error; if (error.status === 504) othersFirst(options, model, everyService());
       if (answer.text || !auto) throw error; // half an answer is kept, not replaced
       resting.set(pickOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : GONE.includes(error.status) ? 3_600_000 : 30_000)));
       answer.skipped.push(`${model.name} (${s.name}): ${error.message}`);
@@ -104,13 +110,13 @@ async function respond() {
   turns.push(turn);
   const mine = running = new AbortController(), signal = mine.signal;
   drawTalk(); drawSend();
-  const views = [...$("talk").lastElementChild.querySelectorAll(".answer")];
+  const view = (i) => $("talk").lastElementChild.querySelectorAll(".answer")[i]; // looked up each time: the page may have been drawn anew
   await Promise.all(turn.answers.map(async (answer, i) => {
     let waiting = false;
-    const changed = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; if (chat === current) drawAnswer(views[i], answer, !answer.done); }); };
-    try { await answerOne(answer, history(before, i), filesUntil(before, i), sight, signal, changed); } catch (error) { answer.error = error.message; }
+    const changed = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; if (chat === current) drawAnswer(view(i), answer, !answer.done); }); };
+    try { await answerOne(answer, history(before, answer.pick), filesUntil(before, answer.pick), sight, signal, changed); } catch (error) { answer.error = error.message; }
     answer.done = true;
-    if (chat === current) drawAnswer(views[i], answer, false);
+    if (chat === current) drawAnswer(view(i), answer, false);
   }));
   chat.changed = Date.now();
   if (!removed.has(chat.id)) await store.save(chat);
@@ -143,20 +149,24 @@ const small = (picture, text, action) => { const button = el("button", { type: "
 function copyButton(text) {
   return small("copy", t("copy"), async (button) => { await navigator.clipboard.writeText(text()); say(button, "copy", t("copied")); setTimeout(() => say(button, "copy", t("copy")), 1200); });
 }
+// The frame may not store anything, and a game that wants to keep a high score would stop there. It gets a memory that lasts as long as the frame.
+const MEMORY = `<script>for (const name of ["localStorage", "sessionStorage"]) try { window[name].length; } catch { const all = new Map(), own = { getItem: (k) => all.get(String(k)) ?? null, setItem: (k, v) => { all.set(String(k), String(v)); }, removeItem: (k) => { all.delete(String(k)); }, clear: () => all.clear(), key: (i) => [...all.keys()][i] ?? null };
+  Object.defineProperty(window, name, { value: new Proxy({}, { get: (o, k) => (k === "length" ? all.size : own[k] ?? all.get(k)), set: (o, k, v) => { all.set(String(k), String(v)); return true; }, deleteProperty: (o, k) => { all.delete(k); return true; }, has: (o, k) => k in own || all.has(k), ownKeys: () => [...all.keys()], getOwnPropertyDescriptor: (o, k) => (all.has(k) ? { value: all.get(k), writable: true, enumerable: true, configurable: true } : undefined) }) }); }<\/script>`;
 // HTML and SVG from a model can be tried out in a frame that has no access to this page or its chats.
-setCodeBlock((language, code, closed) => {
+function codeBlock(language, code, closed) {
   const body = el("pre", {}, el("code", {}, code)), box = el("div", { className: "block" }), right = el("span", {}, copyButton(() => code));
   if (closed && (language === "html" || language === "svg")) {
     const button = el("button", { type: "button", className: "plain", onclick: () => {
       const frame = box.querySelector("iframe");
-      if (frame) frame.replaceWith(body); else body.replaceWith(el("iframe", { sandbox: "allow-scripts", srcdoc: code, title: t("run") }));
+      if (frame) frame.replaceWith(body); else body.replaceWith(el("iframe", { sandbox: "allow-scripts", srcdoc: language === "html" ? code.replace(/^\s*(<!doctype[^>]*>)?/i, (start) => start + MEMORY) : code, title: t("run") }));
       button.textContent = t(frame ? "run" : "code");
     } }, t("run"));
     right.prepend(button);
   }
   box.append(el("header", {}, language || t("code"), right), body);
   return box;
-});
+}
+setCodeBlock(codeBlock);
 
 // The pages that the model was given, one for each site. An answer that already names addresses needs no second list.
 function sources(answer) {
@@ -174,6 +184,8 @@ function drawAnswer(view, answer, live) {
   const from = live ? [] : sources(answer);
   if (from.length) ledger.push(el("div", { className: "sources" }, from.map((url) => el("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: url }, new URL(url).hostname.replace(/^www\./, "")))));
   if (answer.made?.length) body.push(el("div", { className: "made" }, answer.made.map((f) => el("button", { type: "button", onclick: () => saveFile(f.name.replace(/[\\/:*?"<>|]/g, " "), "text/plain", f.data) }, f.name))));
+  // A page that came as a file can be tried out like one in the text.
+  if (!live && !/```(html|svg)/.test(answer.text)) for (const f of answer.made || []) if (/\.(html?|svg)$/i.test(f.name)) body.push(el("div", { className: "text page" }, codeBlock(/svg$/i.test(f.name) ? "svg" : "html", f.data, true)));
   if (answer.error) body.push(el("p", { className: "bad", style: "white-space:pre-wrap" }, answer.error));
   if (answer.reason === "length") body.push(el("p", { className: "soft" }, t("cutOff")));
   if (!live) {
@@ -192,19 +204,10 @@ function fly(from, size) {
   const to = [...$("talk").querySelectorAll(".bubble")].at(-1); if (!to || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const box = to.getBoundingClientRect(), k = size / parseFloat(getComputedStyle(to).fontSize); to.animate([{ transform: `translate(${from.x - box.x}px, ${from.y - box.y}px) scale(${k})` }, { transform: "none" }], { duration: 460, easing: "cubic-bezier(.2, .9, .2, 1)" });
 }
-// The free models of this moment, from the lists of the services themselves.
-function drawLines() {
-  const list = providers.filter((s) => listed.has(s.id)).flatMap((s) => (models.get(s.id) || []).map((m) => ({ ...m, service: s.name }))), picked = settings.picks;
-  $("lines").hidden = !list.length; $("lines").replaceChildren(el("p", {}, `${list.length} ${t("lines")}`), el("div", {}, list.map((m) => el("button", { type: "button", className: picked.includes(pickOf(m)) ? "on" : "", title: m.service, onclick: () => { saveSettings({ picks: [picked[0] === pickOf(m) ? "auto" : pickOf(m)] }); drawPicks(); $("input").focus(); } }, m.name))));
-}
 function drawTalk() {
   $("input").placeholder = t(current ? "more" : "hello");
-  if (document.body.classList.toggle("fresh", !current) !== Boolean($("examples").childElementCount)) grow();
-  if (!current) {
-    $("talk").replaceChildren(); $("examples").replaceChildren(...examples().map(([label, x]) => el("button", { type: "button", onclick: () => send(x) }, el("small", {}, label), x))); drawLines();
-    return;
-  }
-  $("examples").replaceChildren();
+  document.body.classList.toggle("fresh", !current); grow();
+  if (!current) return $("talk").replaceChildren();
   $("talk").replaceChildren(...current.turns.map((turn, index) => {
     if (turn.role === "user") return el("div", { className: "turn user" }, turn.files.map((f) => f.kind === "image" ? el("img", { src: f.data, alt: f.name }) : el("span", { className: "file" }, f.name)), turn.text ? el("div", { className: `bubble ${measure(turn.text)}` }, turn.text) : null,
       el("div", { className: "under" }, copyButton(() => turn.text), small("pen", t("edit"), () => edit(index))));
@@ -217,18 +220,27 @@ function drawTalk() {
 }
 function drawSend() { say($("send"), running ? "stop" : "up", t(running ? "stop" : "send")).title = t(running ? "stop" : "send"); }
 function drawFiles() { $("files").replaceChildren(...files.map((f, i) => el("span", { className: "file" }, f.kind === "image" ? el("img", { src: f.data, alt: "" }) : null, f.name, el("button", { type: "button", className: "plain", ariaLabel: t("remove"), onclick: () => { files.splice(i, 1); drawFiles(); } }, "✕")))); }
+// One row: Auto, the strong models that are there now, the person's own, and what else is chosen. Pressing one chooses it; while comparing, up to four.
+let rowMoved = false; // by the person; then it stays where they left it
 function drawPicks() {
-  queueMicrotask(() => { if (!current) drawLines(); });
-  const set = (picks) => { saveSettings({ picks }); drawPicks(); };
-  settings.picks = settings.picks.map((p) => (p === "auto" || modelOf(p) || !listed.has(p.split("::")[0]) ? p : "auto"));
-  $("picks").replaceChildren(...settings.picks.map((p, i) => {
-    const m = modelOf(p);
-    return el("span", { className: "pick" }, el("button", { type: "button", onclick: () => modelDialog((next) => set(settings.picks.with(i, next))) }, p === "auto" ? t("auto") : m?.name || p.split("::")[1], el("small", {}, p === "auto" ? "" : service(p.split("::")[0])?.name || ""), icon("down")),
-      settings.picks.length > 1 ? el("button", { type: "button", className: "plain", ariaLabel: t("removeModel"), onclick: () => set(settings.picks.toSpliced(i, 1)) }, "✕") : null);
-  }), settings.picks.length < MOST_PICKS ? say(el("button", { type: "button", id: "add", className: "plain", onclick: () => modelDialog((next) => set([...settings.picks, next])) }), "columns", t(settings.picks.length > 1 ? "addModel" : "compare")) : "");
+  const { picks } = settings, keep = picks.filter((p) => p === "auto" || modelOf(p)), row = $("picks"), at = row.scrollLeft, held = row.contains(document.activeElement) && document.activeElement.dataset.pick;
+  settings.picks = keep.length ? keep : ["auto"];
+  const own = models.get("custom") || [], choices = [{ pick: "auto", name: t("auto"), about: t("autoText") }, ...[...strongModels(providers, usableModels()), ...own].map((m) => ({ pick: pickOf(m), name: m.name, about: `${service(m.provider).name}${m.sees ? ` · ${t("sees")}` : ""}` }))];
+  for (const p of settings.picks) if (!choices.some((c) => c.pick === p)) choices.push({ pick: p, name: modelOf(p).name, about: service(modelOf(p).provider).name });
+  row.replaceChildren(...choices.map(({ pick: p, name, about }) => el("button", { type: "button", title: about, "data-pick": p, ariaPressed: String(settings.picks.includes(p)), onclick: () => choose(p) }, name)));
+  row.scrollLeft = at; row.ariaLabel = t("models");
+  const chosen = row.querySelector("[aria-pressed=true]").getBoundingClientRect(), seen = row.getBoundingClientRect(); // the chosen one stays in sight
+  if (!rowMoved && (chosen.left < seen.left || chosen.right > seen.right)) row.scrollLeft += chosen.left - seen.left - 12;
+  if (held) [...row.children].find((b) => b.dataset.pick === held)?.focus({ preventScroll: true });
+  $("compare").textContent = t("compare"); $("compare").title = t("compareText"); $("compare").ariaPressed = String(comparing);
+}
+function choose(p) {
+  const { picks } = settings, on = picks.includes(p);
+  if (comparing && (on ? picks.length === 1 : picks.length === MOST_PICKS)) return;
+  saveSettings({ picks: !comparing ? [p] : on ? picks.filter((x) => x !== p) : [...picks, p] }); drawPicks();
 }
 async function loadChats() {
-  all = await store.all(); say($("menu"), "menu", t("menu")); if (all.length) $("menu").lastElementChild.append(el("sup", {}, String(all.length))); $("menu").ariaLabel = t("menu");
+  all = await store.all(); say($("menu"), "menu", t("menu")); $("menu").hidden = !all.length; if (all.length) $("menu").lastElementChild.append(el("sup", {}, String(all.length))); $("menu").ariaLabel = t("menu");
   $("chats").replaceChildren(...all.map((c) => el("div", { className: c.id === current?.id ? "now" : "" }, el("button", { type: "button", title: c.title, onclick: () => show(c) }, c.title),
     el("button", { type: "button", ariaLabel: `${t("remove")}: ${c.title}`, onclick: () => ask(t("removeAsk"), c.title, t("remove"), async () => { removed.add(c.id); await store.remove(c.id); if (c.id === current?.id) show(null); else loadChats(); }) }, "✕"))));
 }
@@ -240,22 +252,12 @@ const closeButton = () => el("div", { className: "row end" }, el("button", { typ
 function dialog(...content) { $("dialog").replaceChildren(...content.flat()); if (!$("dialog").open) $("dialog").showModal(); }
 function ask(title, text, label, action) { dialog(el("h2", {}, title), el("p", { className: "soft" }, text), el("div", { className: "row end" }, el("button", { type: "button", onclick: () => $("dialog").close() }, t("cancel")), el("button", { type: "button", className: "main", onclick: () => { $("dialog").close(); action(); } }, label))); }
 
-function modelDialog(choose) {
-  const box = el("div", { className: "models" }), find = el("input", { id: "find", type: "search", placeholder: t("find"), ariaLabel: t("find") });
-  const row = (value, name, note) => el("button", { type: "button", onclick: () => { $("dialog").close(); choose(value); } }, el("b", {}, name), el("small", {}, note));
-  const draw = () => {
-    const wanted = find.value.toLowerCase(), found = usableModels().filter((m) => `${m.name} ${m.id} ${service(m.provider).name}`.toLowerCase().includes(wanted));
-    box.replaceChildren(...(wanted ? [] : [row("auto", t("auto"), t("autoText"))]), ...found.map((m) => row(pickOf(m), m.name, `${m.sees ? `${t("sees")} · ` : ""}${service(m.provider).name}`)));
-  };
-  find.addEventListener("input", draw); draw();
-  dialog(find, box, el("div", { className: "row" }, el("button", { type: "button", className: "link", onclick: servicesDialog }, t("custom"))), closeButton());
-  find.focus();
-}
-
-function servicesDialog() {
-  const result = (s, node) => { const n = models.get(s.id)?.length; node.className = problems.has(s.id) ? "bad" : "soft"; node.textContent = problems.get(s.id) || (n ? `✓ ${n} ${t("works")}` : ""); };
-  const card = (s) => { const state = el("small"); result(s, state); return el("section", { className: "service" }, el("header", {}, el("b", {}, s.name), state), el("p", { className: "soft" }, `${pick(s.limit)} · `, el("a", { href: s.page, target: "_blank", rel: "noopener noreferrer" }, t("rules")))); };
-  const base = el("input", { placeholder: t("address"), ariaLabel: t("address"), value: settings.custom?.base || "" }), state = el("small", { className: "soft" });
+// The services and what they allow, and a server of the person's own.
+function servicesPart() {
+  const result = (s, node) => { const n = models.get(s.id)?.length; node.className = problems.has(s.id) ? "bad" : "soft"; node.textContent = problems.get(s.id) || (n ? `${n} ${t(n === 1 ? "work" : "works")}` : ""); };
+  const card = (s) => { const state = el("small"); result(s, state); return el("section", { className: "service" }, el("header", {}, el("a", { href: s.page, target: "_blank", rel: "noopener noreferrer" }, s.name), state), el("p", { className: "soft" }, pick(s.limit))); };
+  const base = el("input", { placeholder: "http://localhost:11434/v1", ariaLabel: t("address"), value: settings.custom?.base || "" }), state = el("small", { className: "soft" });
+  if (settings.custom) result({ id: "custom" }, state);
   const saveCustom = async () => {
     const address = base.value.trim().replace(/\/+$/, "");
     models.delete("custom"); problems.delete("custom"); listed.delete("custom"); saveSettings({ custom: address ? { base: address } : null });
@@ -263,8 +265,7 @@ function servicesDialog() {
     if (address) { await loadModels(custom()); result({ id: "custom" }, state); }
     drawPicks();
   };
-  dialog(el("h2", {}, t("services")), el("p", { className: "soft" }, t("servicesText")), providers.map(card),
-    el("section", { className: "service" }, el("header", {}, el("b", {}, t("custom")), state), el("p", { className: "soft" }, t("customText")), el("div", { className: "row" }, base, el("button", { type: "button", onclick: saveCustom }, t("save")))), closeButton());
+  return [el("h3", {}, t("services")), ...providers.map(card), el("section", { className: "service" }, el("header", {}, el("span", {}, t("custom")), state), el("div", { className: "row" }, base, el("button", { type: "button", onclick: saveCustom }, t("save"))))];
 }
 
 function saveFile(name, type, text) { const a = el("a", { href: URL.createObjectURL(new Blob([text], { type })), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10_000); }
@@ -280,7 +281,7 @@ function settingsDialog() {
     } catch { message.textContent = t("notBackup"); }
   } });
   dialog(el("h2", {}, t("settings")), el("h3", {}, t("system")), el("textarea", { rows: 3, placeholder: t("systemHint"), value: settings.system, ariaLabel: t("system"), oninput: (e) => saveSettings({ system: e.target.value.trim() }) }),
-    el("div", { className: "row" }, el("span", {}, t("look")), choice("look", [["", t("likeSystem")], ["light", t("light")], ["dark", t("dark")]]), el("span", {}, t("language")), choice("language", [["", t("likeSystem")], ["en", "English"], ["zh", "中文"]])),
+    el("div", { className: "row" }, el("label", {}, t("look"), choice("look", [["", t("likeSystem")], ["light", t("light")], ["dark", t("dark")]])), el("label", {}, t("language"), choice("language", [["", t("likeSystem")], ["en", "English"], ["zh", "中文"]]))), servicesPart(),
     el("h3", {}, t("backup")), el("div", { className: "row" }, el("button", { type: "button", onclick: () => saveFile("nokey-chats.json", "application/json", JSON.stringify({ nokey: 1, chats: all })) }, t("exportAll")), el("button", { type: "button", onclick: () => load.click() }, t("importAll")), load,
       current ? el("button", { type: "button", onclick: () => saveFile(`${current.title.replace(/[\\/:*?"<>|]/g, " ")}.md`, "text/markdown", asMarkdown(current)) }, t("download")) : null), message, closeButton());
 }
@@ -311,17 +312,20 @@ function grow() { $("input").className = measure($("input").value); $("input").s
 function start() {
   document.documentElement.lang = languageCode();
   document.documentElement.classList.toggle("dark", settings.theme ? settings.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-  say($("new"), "plus", t("newChat")); say($("services"), "leaf", t("services")); say($("settings"), "gear", t("settings")); $("side").querySelector("h2").textContent = t("menu"); say($("shade"), "close", t("close"));
+  say($("new"), "plus", t("newChat")); say($("settings"), "gear", t("settings")); $("side").querySelector("h2").textContent = t("menu"); say($("shade"), "close", t("close"));
   say($("tools"), "tools", t("tools")); $("tools").title = t("toolsText"); $("tools").ariaPressed = String(settings.tools);
   $("attach").replaceChildren(icon("plus")); $("attach").title = $("attach").ariaLabel = t("attach"); $("input").ariaLabel = t("message");
   note(t("privacy")); drawPicks(); drawTalk(); drawSend(); loadChats();
 }
-$("new").onclick = () => show(null); $("services").onclick = servicesDialog; $("settings").onclick = settingsDialog;
+$("new").onclick = () => show(null); $("settings").onclick = settingsDialog;
 $("menu").onclick = () => document.body.classList.add("open"); addEventListener("keydown", (e) => { if (e.key === "Escape") document.body.classList.remove("open"); }); $("shade").onclick = () => document.body.classList.remove("open");
 $("write").onsubmit = (e) => { e.preventDefault(); if (running) running.abort(); else send($("input").value); };
 $("input").oninput = grow;
 $("input").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send($("input").value); } };
 $("input").onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); take(e.clipboardData.files); } };
+for (const kind of ["pointerdown", "wheel", "keydown"]) $("picks").addEventListener(kind, () => { rowMoved = true; }, { passive: true });
+$("picks").onwheel = (e) => { const row = $("picks"), at = row.scrollLeft; if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; row.scrollLeft += e.deltaY; if (row.scrollLeft !== at) e.preventDefault(); };
+$("compare").onclick = () => { comparing = !comparing; if (!comparing) saveSettings({ picks: settings.picks.slice(0, 1) }); drawPicks(); };
 $("tools").onclick = () => { saveSettings({ tools: !settings.tools }); $("tools").ariaPressed = String(settings.tools); };
 $("attach").onclick = () => $("file").click(); $("file").onchange = async () => { await take($("file").files); $("file").value = ""; };
 addEventListener("dragover", (e) => e.preventDefault()); addEventListener("drop", (e) => { e.preventDefault(); take(e.dataTransfer.files); });

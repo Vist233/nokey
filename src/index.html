@@ -16,12 +16,13 @@
 <style>/*STYLE*/</style>
 </head>
 <body>
-<header id="bar"><b>nokey</b><button id="new"></button><span class="space"></span><button id="menu"></button><button id="services"></button><button id="settings"></button></header>
+<header id="bar"><b>nokey</b><button id="new"></button><span class="space"></span><button id="menu" hidden></button><button id="settings"></button></header>
 <main>
   <div id="talk" tabindex="-1"></div>
   <form id="write"><div id="files"></div><textarea id="input" rows="1"></textarea>
-    <div class="tools"><button type="button" id="attach"></button><input type="file" id="file" multiple hidden><button type="button" id="tools"></button><div id="picks"></div><button id="send"></button></div></form>
-  <div id="examples"></div><section id="lines"></section><p id="notice"></p>
+    <div id="models"><div id="picks" role="group"></div><button type="button" id="compare"></button></div>
+    <div class="tools"><button type="button" id="attach"></button><input type="file" id="file" multiple hidden><button type="button" id="tools"></button><button id="send"></button></div></form>
+  <p id="notice"></p>
 </main>
 <aside id="side"><header><h2></h2><button id="shade"></button></header><div id="chats"></div></aside>
 <dialog id="dialog"></dialog>

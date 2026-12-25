@@ -4,7 +4,7 @@
 
 **Free AI in one HTML file. It searches the web, reads pages, runs code and works on your files.**<br>
 No account. No API key. No install. Open the file and ask.<br>
-Or give your own tools the free models: <a href="#free-models-for-claude-code-opencode-and-other-tools">Claude Code, OpenCode and others</a>.
+Or <a href="#one-command-for-your-own-computer">one command</a> gives Claude Code, OpenCode and your own programs a free local endpoint.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -22,16 +22,17 @@ That is all. It works on a phone, too.
 
 ## Why this works without a key
 
-Two services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick. Web search works the same way: [Parallel](https://parallel.ai) and, when it is full, [Exa](https://exa.ai) answer without a key. The online page counts visits with Cloudflare Web Analytics; the downloaded file has no counter.
+Three services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick. Web search works the same way: [Parallel](https://parallel.ai) and, when it is full, [Exa](https://exa.ai) answer without a key. The online page counts visits with Cloudflare Web Analytics; the downloaded file has no counter.
 
 | Service | Models | Limit for each internet address |
 |---|---|---|
-| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | its free models, about a dozen, for example Solar Mini 4.5, Nemotron 3.5 Super VL, Particle-1, Flint 1.1 | a number for each hour that Kilo does not name; on a shared address we reached it after about 40 |
+| [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | its free models, for example Beam 1.0, Intellect-4, Nemotron 3.5 Super, Particle-1 | a number for each hour that Kilo does not name; on a shared address we reached it after about 40 |
 | [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B, which also sees pictures | 2 requests a minute, 1,000 characters each |
+| [JarvisClaw](https://jarvisclaw.ai/en/free-llm-api) | one entry that picks an open model itself, often a small one; Auto asks it only when the others are full | a number for each minute that it does not name |
 
 **It cannot cost you anything.** There is no place to enter a key or a card, and paid models are not shown. When a free model becomes paid, it disappears from the list.
 
-**The price of free:** these services may keep what you write and train on it. Kilo says that its free Auto may use providers that log questions and answers to improve their services. What is searched and which pages are read goes to Parallel or Exa. Do not send anything private.
+**The price of free:** these services may keep what you write and train on it. Kilo says that its free Auto may use providers that log questions and answers to improve their services; Beam is free because its maker may use what you send. JarvisClaw says it does not store texts, but does not name the company behind it. What is searched and which pages are read goes to Parallel or Exa. Do not send anything private.
 
 You can also connect a server of your own that needs no key, such as Ollama or LM Studio, if it allows calls from a browser.
 
@@ -41,7 +42,7 @@ Limits as of December 2026. Something out of date, or do you know another servic
 
 - **Tools:** search the web, read a page, run JavaScript, look into your files. The model says what it is going to do, and you see each step. One button switches them off.
 - **Files:** attach a table or a long text. The model calculates with all of it in your browser and can give you a new file. The lines it reads go to the service of the model.
-- **Auto** picks a free model. When it is full, down or silent for 20 seconds, the next one answers.
+- **One row of strong models.** Press one to use it, also in the middle of a chat. **Auto** takes the best one that answers: when it is full, down or silent for 20 seconds, the next one goes on.
 - **Compare** up to four models side by side. Each remembers its own conversation.
 - **Run** web pages and games that a model writes, right in the chat, in a frame that cannot reach your chats.
 - Formulas, pictures (for models that can see), thoughts of reasoning models, stop, edit, ask again.
@@ -52,18 +53,28 @@ Limits as of December 2026. Something out of date, or do you know another servic
 <br>
 <div align="center"><img src="docs/run.png" width="900" alt="A snake game written by a free model, running inside the chat"></div>
 
-## Free models for Claude Code, OpenCode and other tools
+## One command, for your own computer
 
-With Node.js 22 or newer, one command, on macOS or Linux:
+With Node.js 22 or newer, on macOS or Linux:
 
 ```sh
-npx github:Vist233/nokey claude       # starts Claude Code with free models
-npx github:Vist233/nokey opencode     # starts OpenCode with free models
-npx github:Vist233/nokey PROGRAM ...  # any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
-npx github:Vist233/nokey              # only the address, for tools with a settings page: http://127.0.0.1:4141/v1
+npx github:Vist233/nokey                  # a free endpoint, and the page itself, at http://localhost:4141
+npx github:Vist233/nokey claude           # starts Claude Code with free models
+npx github:Vist233/nokey opencode         # starts OpenCode with free models
+npx github:Vist233/nokey PROGRAM ...      # any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
 ```
 
-No account and no key here either. **Your settings are not changed:** a tool that you start without nokey works as before. When a model is full, the next one answers; at the end you see which models did the work.
+| For | Address | Model | Key |
+|---|---|---|---|
+| tools in the OpenAI format | `http://localhost:4141/v1` | `auto`, or a name from `/v1/models` | any word |
+| tools in the Anthropic format | `http://localhost:4141` | `auto` | any word |
+
+```sh
+curl http://localhost:4141/v1/chat/completions -H "Content-Type: application/json" \
+  -d '{"model": "auto", "messages": [{"role": "user", "content": "Hello"}]}'
+```
+
+Only programs on your computer can reach it. No account and no key here either. **Your settings are not changed:** a tool that you start without nokey works as before. When a model is full, the next one answers; at the end you see which models did the work.
 
 - **The tool sends your code to these free services, which may keep it and train on it.** Do not use it for anything private.
 - The allowance is small, and an agent asks often: a small repair took 6 questions. For a small task or a try, not for a day of work.
@@ -71,6 +82,12 @@ No account and no key here either. **Your settings are not changed:** a tool tha
 - Claude Code asks you before it runs a command. Its automatic mode lets the model judge what is safe; a free model is not good enough for that, so nokey starts it without.
 - One more service answers here, [BlockRun](https://blockrun.ai/docs) with its free models; it refuses calls from web pages.
 - Tools that speak only the Responses format of OpenAI, such as Codex, do not work with it yet.
+
+## A copy of your own
+
+- **On your computer:** the file, or the command above.
+- **On the web:** the repository is a finished static site, nothing has to be built. Fork it and switch on GitHub Pages (Settings, Pages, branch `main`), or
+  [put it on Vercel](https://vercel.com/new/clone?repository-url=https://github.com/Vist233/nokey) or [on Netlify](https://app.netlify.com/start/deploy?repository=https://github.com/Vist233/nokey). There is no key to set, and visitors use their own allowance.
 
 ## Good to know
 

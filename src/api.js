@@ -15,8 +15,9 @@ export async function failure(response) {
   return new ServiceError(`${response.status} ${text}`.slice(0, 400), response.status, waitTime(response));
 }
 
-export async function listModels(service) {
-  const response = await fetch(`${service.base}/models`);
+export async function listModels(service, options) {
+  if (service.fixed) return service.fixed;
+  const response = await fetch(`${service.base}/models`, options);
   if (!response.ok) throw await failure(response);
   return response.json();
 }

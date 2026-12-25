@@ -38,7 +38,7 @@ function readSettings() {
   try { kept = JSON.parse(localStorage.nokey); } catch { /* none yet, damaged, or not allowed */ }
   const { custom, picks, system, theme, language, tools } = kept || {};
   return {
-    custom: text(custom?.base) ? { base: custom.base } : null, picks: Array.isArray(picks) && picks.length && picks.every(text) ? picks.slice(0, 4) : ["auto"],
+    custom: text(custom?.base) ? { base: custom.base } : null, picks: Array.isArray(picks) && picks.length && picks.every(text) ? [...new Set(picks)].slice(0, 4) : ["auto"],
     system: text(system) ? system : "", theme: text(theme) ? theme : "", language: text(language) ? language : "", tools: tools !== false,
   };
 }
