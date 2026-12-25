@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// nokey on the command line: free models for the tools on this computer.
+import { spawn } from "node:child_process";
+import { basename } from "node:path";
+import { createEndpoint, PORT, AUTO } from "./src/endpoint.js";
+
+const HELP = `nokey: free AI models for the tools on your computer. No account, no key.
+
+  nokey claude              starts Claude Code with free models
+  nokey opencode            starts OpenCode with free models
+  nokey PROGRAM ...         starts any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
+  nokey                     only the address, for tools with a settings page: http://127.0.0.1:${PORT}/v1
+  nokey models              lists the free models
+
+  --port 5000               another port          (options come first: nokey --port 5000 claude)
+  --models A,B              use only these, in this order
+
+Your settings are not changed: a tool started without nokey works as before.
+What the tool sends, your code too, goes to free services, which may keep it and train on it. Nothing private.`;
+const ROOM = 200_000, OUTPUT = 32_000;
+
+const words = process.argv.slice(2), options = {};
+while (words[0]?.startsWith("--") && words[0] !== "--help") { const name = words.shift().slice(2); if (!["port", "models"].includes(name) || !words.length) stop(HELP); options[name] = words.shift(); }
+const [program, ...rest] = words, only = options.models?.split(",").map((s) => s.trim()).filter(Boolean) || [], port = Number(options.port ?? (program ? 0 : PORT));
+if (!Number.isInteger(port) || port < 0 || port > 65535) stop("--port needs a number from 1 to 65535.");
+if (["help", "--help", "-h"].includes(program)) { console.log(HELP); process.exit(); }
+function stop(text) { console.error(text); process.exit(1); }
+
+// What the program finds in its environment. Keys of the person stay out, so that nothing can be billed to them.
+function surroundings(address) {
+  const model = { name: "Auto (free)", limit: { context: ROOM, output: OUTPUT } }, claude = {
+    ANTHROPIC_BASE_URL: address, ANTHROPIC_AUTH_TOKEN: "nokey", ANTHROPIC_API_KEY: "", ANTHROPIC_MODEL: AUTO, CLAUDE_CODE_SUBAGENT_MODEL: AUTO,
+    ...Object.fromEntries(["OPUS", "SONNET", "HAIKU", "FABLE"].map((n) => [`ANTHROPIC_DEFAULT_${n}_MODEL`, AUTO])),
+    CLAUDE_CODE_USE_BEDROCK: "", CLAUDE_CODE_USE_VERTEX: "", CLAUDE_CODE_USE_FOUNDRY: "",
+    CLAUDE_CODE_MAX_CONTEXT_TOKENS: String(ROOM), CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(OUTPUT), CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", CLAUDE_CODE_ATTRIBUTION_HEADER: "0",
+  };
+  const opencode = { model: "nokey/auto", small_model: "nokey/auto", provider: { nokey: { npm: "@ai-sdk/openai-compatible", name: "nokey (free)", options: { baseURL: `${address}/v1`, apiKey: "nokey" }, models: { [AUTO]: model } } } };
+  return { claude, all: { ...process.env, ...claude, OPENAI_BASE_URL: `${address}/v1`, OPENAI_API_BASE: `${address}/v1`, OPENAI_API_KEY: "nokey", OPENAI_MODEL: AUTO, OPENCODE_CONFIG_CONTENT: JSON.stringify(opencode) } };
+}
+
+const answered = new Map(), quiet = Boolean(program);
+const server = createEndpoint({ only, log: (line, model) => { if (model) answered.set(model, (answered.get(model) || 0) + 1); if (!quiet) console.error(line); } });
+await new Promise((ready) => { server.once("error", (e) => stop(e.code === "EADDRINUSE" ? `Port ${port} is taken. Is nokey running already? Otherwise: nokey --port ${port + 1}` : e.message)); server.listen(port, "127.0.0.1", ready); });
+const address = `http://127.0.0.1:${server.address().port}`, close = () => { server.close(); server.closeAllConnections(); };
+const list = program && program !== "models" && !only.length ? [] : (await (await fetch(`${address}/v1/models`)).json()).data;
+for (const name of only) if (!list.some((m) => m.id === name || m.id.endsWith(`/${name}`))) stop(`There is no free model "${name}". See: nokey models`);
+
+if (program === "models") { for (const m of list) if (m.id !== AUTO) console.log(`${m.id.padEnd(58)} ${m.name}`); close(); }
+else if (!program) console.log(`Free models for your tools: ${list.length - 1}\n\n  Address  ${address}/v1   (OpenAI format)\n           ${address}      (Anthropic format)\n  Model    ${AUTO}\n  Key      any word\n\nLeave this window open. The services may keep what you ask: nothing private.`);
+else {
+  console.error("nokey: free models. The services may keep what the tool sends, your code too: nothing private.");
+  const { claude, all } = surroundings(address);
+  // Settings of the person can name another address; those given on the command line count more.
+  // Claude Code would let the model judge which commands are safe. A free model is not good enough for that, so the person is asked.
+  const args = basename(program) === "claude" ? ["--settings", JSON.stringify({ env: claude, permissions: { defaultMode: "default" } }), ...rest] : rest, child = spawn(program, args, { stdio: "inherit", env: all });
+  process.on("SIGINT", () => {}); for (const s of ["SIGTERM", "SIGHUP"]) process.on(s, () => child.kill(s));
+  child.on("error", (e) => { close(); stop(e.code === "ENOENT" ? `"${program}" is not installed on this computer. What nokey can do: nokey help` : e.message); });
+  child.on("exit", (code, signal) => { close(); console.error(answered.size ? `nokey: answered by ${[...answered].map(([m, n]) => `${m} (${n})`).join(", ")}` : `nokey: "${program}" asked nokey nothing. It may use its own settings.`); process.exitCode = code ?? (signal ? 1 : 0); });
+}

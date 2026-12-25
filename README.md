@@ -3,7 +3,8 @@
 # nokey
 
 **Free AI in one HTML file. It searches the web, reads pages, runs code and works on your files.**<br>
-No account. No API key. No install. Open the file and ask.
+No account. No API key. No install. Open the file and ask.<br>
+Or give your own tools the free models: <a href="#free-models-for-claude-code-opencode-and-other-tools">Claude Code, OpenCode and others</a>.
 
 English | [简体中文](README.zh-CN.md)
 
@@ -30,7 +31,7 @@ Two services officially answer without an account. nokey is a page that asks the
 
 **It cannot cost you anything.** There is no place to enter a key or a card, and paid models are not shown. When a free model becomes paid, it disappears from the list.
 
-**The price of free:** these services may keep what you write and train on it. What is searched and which pages are read goes to Parallel or Exa. Do not send anything private.
+**The price of free:** these services may keep what you write and train on it. Kilo says that its free Auto may use providers that log questions and answers to improve their services. What is searched and which pages are read goes to Parallel or Exa. Do not send anything private.
 
 You can also connect a server of your own that needs no key, such as Ollama or LM Studio, if it allows calls from a browser.
 
@@ -51,6 +52,26 @@ Limits as of December 2026. Something out of date, or do you know another servic
 <br>
 <div align="center"><img src="docs/run.png" width="900" alt="A snake game written by a free model, running inside the chat"></div>
 
+## Free models for Claude Code, OpenCode and other tools
+
+With Node.js 22 or newer, one command, on macOS or Linux:
+
+```sh
+npx github:Vist233/nokey claude       # starts Claude Code with free models
+npx github:Vist233/nokey opencode     # starts OpenCode with free models
+npx github:Vist233/nokey PROGRAM ...  # any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
+npx github:Vist233/nokey              # only the address, for tools with a settings page: http://127.0.0.1:4141/v1
+```
+
+No account and no key here either. **Your settings are not changed:** a tool that you start without nokey works as before. When a model is full, the next one answers; at the end you see which models did the work.
+
+- **The tool sends your code to these free services, which may keep it and train on it.** Do not use it for anything private.
+- The allowance is small, and an agent asks often: a small repair took 6 questions. For a small task or a try, not for a day of work.
+- Claude Code may show a price. It is an estimate for a model it does not know; nobody sends a bill. Anthropic does not support Claude Code with models of others.
+- Claude Code asks you before it runs a command. Its automatic mode lets the model judge what is safe; a free model is not good enough for that, so nokey starts it without.
+- One more service answers here, [BlockRun](https://blockrun.ai/docs) with its free models; it refuses calls from web pages.
+- Tools that speak only the Responses format of OpenAI, such as Codex, do not work with it yet.
+
 ## Good to know
 
 - An answer can use tools in at most eight rounds. It cannot log in anywhere, and it stops when you close the page.
@@ -63,7 +84,7 @@ Limits as of December 2026. Something out of date, or do you know another servic
 
 ```sh
 npm install && npx playwright install chromium
-npm test            # builds nokey.html and tests it in a real browser
+npm test            # builds nokey.html and tests it in a real browser; tests the command line too
 ```
 
 Plain JavaScript in `src/`, no framework. The agent loop is the kernel of [Sakura](https://github.com/Vist233/Sakura), formulas are drawn by [Temml](https://temml.org) with a part of the font [STIX Two Math](https://github.com/stipub/stixfonts) (SIL Open Font License). Most of nokey was written by an AI, Claude. Another service is one entry in `src/providers.js`; it has to answer officially without a key, for free, and allow calls from a browser.

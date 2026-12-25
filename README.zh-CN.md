@@ -3,7 +3,8 @@
 # nokey
 
 **一个 HTML 文件，免费用 AI：会上网查、读网页、跑代码、处理你的文件。**<br>
-不用注册，不用 API key，不用安装。打开文件就能问。
+不用注册，不用 API key，不用安装。打开文件就能问。<br>
+也能把免费模型接到你自己的工具上：<a href="#让-claude-codeopencode-等工具用上免费模型">Claude Code、OpenCode 等</a>。
 
 [English](README.md) | 简体中文
 
@@ -30,7 +31,7 @@
 
 **不会产生任何费用**：没有填 key 或绑卡的地方，付费模型不会显示；免费模型一旦变成收费，就会从列表里消失。
 
-**免费的代价**：这些服务可能会保存你的内容并用于训练；搜索的词和读取的网址会发给 Parallel 或 Exa。请不要发送隐私信息。
+**免费的代价**：这些服务可能会保存你的内容并用于训练。Kilo 说明，它的免费 Auto 可能转给会记录问答、用来改进服务的提供方。搜索的词和读取的网址会发给 Parallel 或 Exa。请不要发送隐私信息。
 
 也可以连接自己的、不需要 key 的服务，例如 Ollama、LM Studio，前提是它允许浏览器访问。
 
@@ -50,6 +51,26 @@
 <div align="center"><img src="docs/compare-zh.png" width="900" alt="两个免费模型并排回答同一个问题"></div>
 <br>
 <div align="center"><img src="docs/run.png" width="900" alt="免费模型写的贪吃蛇，直接在对话里运行"></div>
+
+## 让 Claude Code、OpenCode 等工具用上免费模型
+
+macOS 或 Linux，装有 Node.js 22 以上，一条命令：
+
+```sh
+npx github:Vist233/nokey claude       # 用免费模型启动 Claude Code
+npx github:Vist233/nokey opencode     # 用免费模型启动 OpenCode
+npx github:Vist233/nokey 程序 ...      # 任何读取 OPENAI_BASE_URL 或 ANTHROPIC_BASE_URL 的程序
+npx github:Vist233/nokey              # 只要地址，给有设置页的工具用：http://127.0.0.1:4141/v1
+```
+
+同样不用注册、不用 key。**不改你的任何设置**：不经过 nokey 启动的工具和以前一样。一个模型满了就换下一个，结束时会告诉你是哪些模型干的活。
+
+- **工具会把你的代码发给这些免费服务，它们可能保存并用于训练。** 私密的项目不要用。
+- 额度不大，而编程工具问得很勤：修一个小错误用了 6 次。适合小任务和试用，撑不住一整天的工作。
+- Claude Code 可能会显示一个价格，那是它对不认识的模型的估算，没有人会收费。用别家模型跑 Claude Code，Anthropic 不提供支持。
+- Claude Code 运行命令前会先问你。它的自动模式靠模型判断命令是否安全，免费模型做不好这件事，所以 nokey 启动时不用自动模式。
+- 这里多一家服务：[BlockRun](https://blockrun.ai/docs) 的免费模型，它不接受网页直接访问。
+- 只会 OpenAI Responses 格式的工具（例如 Codex）暂时接不上。
 
 ## 说明
 

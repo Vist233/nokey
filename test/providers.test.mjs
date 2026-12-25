@@ -11,6 +11,8 @@ test("only free models are offered", () => {
   assert.deepEqual(names("ovh", [{ id: "Qwen3.8-27B" }, { id: "Qwen3.5-397B-A17B" }]), ["Qwen3.8-27B"]);
 });
 
+test("a service that takes only short questions says so", () => { const [m] = readModels(by("ovh"), { data: [{ id: "Qwen3.8-27B", context_length: 262144 }] }); assert.ok(m.room < 400); assert.equal(m.tools, false); });
+
 test("no service needs a key", () => { for (const p of providers) assert.ok(!Object.keys(p).some((k) => /key/i.test(k)), p.id); });
 
 test("Auto takes the best of each service before the second of any", () => {

@@ -1,12 +1,26 @@
 {
   "name": "nokey",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
+  "description": "Free AI without an account or a key: a page in one HTML file, and free models for the tools on your computer.",
+  "bin": {
+    "nokey": "cli.mjs"
+  },
+  "files": [
+    "cli.mjs",
+    "src/endpoint.js",
+    "src/messages.js",
+    "src/providers.js",
+    "src/api.js"
+  ],
+  "engines": {
+    "node": ">=22.1"
+  },
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "build": "node build.mjs && node -e \"fs.copyFileSync('nokey.html', 'index.html')\"",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "page": "node build.mjs && node -e \"fs.copyFileSync('nokey.html', 'index.html')\"",
+    "test": "npm run page && node --test test/*.test.mjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
