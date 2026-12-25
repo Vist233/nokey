@@ -18,8 +18,6 @@ for (const kind of kinds) {
   // `answer(request body, host)` plays every service.
   async function open(answer, { prepare, models, saved, tools, ...options } = {}) {
     const context = await browser.newContext({ locale: "en-US", ...options });
-    // Without tools, unless a test is about them: then a question goes out exactly as it was typed.
-    await context.addInitScript((x) => { localStorage.nokey ??= x; }, saved === undefined ? JSON.stringify({ tools: Boolean(tools) }) : /^\{"/.test(saved) ? JSON.stringify({ tools: Boolean(tools), ...JSON.parse(saved) }) : saved);
     if (prepare) await context.addInitScript(prepare);
     const page = await context.newPage(), asked = [], errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -36,7 +34,10 @@ for (const kind of kinds) {
       asked.push({ host: url.host, key: request.headers().authorization, ...body });
       return route.fulfill(await answer(body, url.host));
     });
-    await page.goto(address);
+    // Without tools, unless a test is about them: then a question goes out exactly as it was typed. Set from inside the page and not by an init script:
+    // with one that touches localStorage, Chromium on a busy computer loses settings of a page opened from disk; without one it never did.
+    const first = { tools: Boolean(tools) }, start = saved === undefined ? JSON.stringify(first) : /^\{"/.test(saved) ? JSON.stringify({ ...first, ...JSON.parse(saved) }) : saved;
+    await page.goto(address); await page.evaluate((x) => { try { localStorage.nokey = x; } catch { /* a test forbids it */ } }, start); await page.reload();
     return { page, asked, errors, context };
   }
   const say = async (page, text) => { await page.fill("#input", text); await page.press("#input", "Enter"); await page.waitForFunction(() => document.querySelector("#send").textContent === "Send"); };
@@ -218,7 +219,6 @@ for (const kind of kinds) {
   test(`${kind}: instructions, dark look and language are kept`, async () => {
     const { page, asked } = await open(() => stream({ content: "ok" })); await page.click("#settings");
     await page.getByLabel("Instructions for every chat").fill("Be brief."); await page.getByLabel("Look").selectOption("dark"); await page.getByLabel("Language").selectOption("zh"); await page.getByRole("button", { name: "关闭" }).click();
-    await page.waitForTimeout(500); // Chromium on a busy computer needs a moment to store the settings of a page opened from disk
     await page.reload(); assert.ok(await page.evaluate(() => document.documentElement.classList.contains("dark") && document.documentElement.lang === "zh"));
     await page.fill("#input", "hi"); await page.press("#input", "Enter"); await page.locator(".text", { hasText: "ok" }).waitFor();
     assert.deepEqual(asked[0].messages[0], { role: "system", content: "Be brief." });
