@@ -29,7 +29,7 @@ export async function conversation(messages) {
   return log;
 }
 
-// `on` hears: text(piece), thought(piece), again() when the words so far were not the answer, begin(call), end(call, text, failed).
+// `on` hears: text(piece), thought(piece), again() when the words so far do not count, before() when they were said before using a tool, begin(call), end(call, text, failed).
 export async function work({ log, service, model, system, tools, signal, patience, on }) {
   const client = createChatClient({ baseUrl: service.base, apiKey: "", model: model.id, contextWindow: model.context || CONTEXT, fetch: plainFetch, retry: { maxRetries: 0 }, idleTimeoutMs: patience, headerTimeoutMs: patience, resolveImage: async (ref) => ref, compat: { streamUsage: false } });
   let trouble = null, rounds = 0, said = "", reason = "stop", asked = null;
@@ -43,7 +43,7 @@ export async function work({ log, service, model, system, tools, signal, patienc
       if (e.type === "message_update" && e.delta.type === "text") { said += e.delta.text; on.text(e.delta.text); }
       else if (e.type === "reasoning_update") on.thought(e.delta);
       else if (e.type === "message_reset") { said = ""; on.again(); }
-      else if (e.type === "message_end" && e.message.role === "assistant") { reason = e.message.stop; if (e.message.content.some((c) => c.type === "tool_call")) { rounds++; said = ""; on.again(); } }
+      else if (e.type === "message_end" && e.message.role === "assistant") { reason = e.message.stop; if (e.message.content.some((c) => c.type === "tool_call")) { rounds++; said = ""; on.before(); } }
       else if (e.type === "tool_start") on.begin(e.call);
       else if (e.type === "tool_end") on.end(e.call, e.result.content.map((c) => c.text ?? "").join("\n"), Boolean(e.result.isError));
     }

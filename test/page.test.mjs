@@ -282,6 +282,32 @@ for (const kind of kinds) {
     assert.equal(await box.locator("pre code").textContent(), "if (a) {\n\n  b();\n}"); assert.equal(await box.locator("> p").last().innerText(), "tail");
   });
 
+  test(`${kind}: an address ends where Chinese text begins`, async () => {
+    const { page } = await open(() => stream({ content: "专利（https://example.org/a_b?c=1），并于3月成功。见https://example.org/x。然后https://example.org/y并且" })); await say(page, "hi");
+    assert.deepEqual(await page.locator(".text a").evaluateAll((all) => all.map((a) => [a.getAttribute("href"), a.textContent])), ["a_b?c=1", "x", "y"].map((x) => Array(2).fill(`https://example.org/${x}`)));
+  });
+
+  test(`${kind}: formulas are drawn, money and code are not`, async () => {
+    const text = String.raw`设
+$$A=\begin{pmatrix}1&5&3\\ 2&-3&1\end{pmatrix},\quad B=\begin{pmatrix}2&-3&5\\
+-1&4&-2\\ 3&-1&1\end{pmatrix}$$
+
+$A$ 是 $2\times 3$，按 $C_{ij}=\sum_k A_{ik}B_{kj}$ 计算，**即 $x*y$**。
+
+\[ \frac{1}{2} \]
+
+- item \(\sqrt{2}\)
+- $$\int_0^1 x\,dx$$
+
+\begin{align}a&=b\\c&=d\end{align}
+
+It costs $5 and $10, or $5-$10; ${"`"}$HOME/$x$${"`"}; broken $\frac{1$ stays; <img src=x onerror=alert(1)> $\href{javascript:alert(1)}{x}$.`;
+    const { page, errors } = await open(() => stream({ content: text })); await say(page, "hi"); const box = page.locator(".text");
+    assert.equal(await box.locator("div.formula math").count(), 4); assert.equal(await box.locator("div.formula").first().locator("mtr").count(), 5); assert.deepEqual((await box.locator("span.formula annotation").allTextContents()).slice(0, 5), []); assert.equal(await box.locator("p:not(:last-child) .formula, li span.formula").count(), 5); assert.ok(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("16px Temml"); })); assert.equal(await box.locator("li .formula").count(), 2);
+    const last = await box.locator("> p").last().innerText(); assert.ok(last.startsWith("It costs $5 and $10, or $5-$10; $HOME/$x$; broken $\\frac{1$ stays; <img"), last); assert.equal(await box.locator("img, [href]").count(), 0);
+    const size = await box.locator("div.formula math").first().boundingBox(); assert.ok(size.height > 50 && size.width > 200, JSON.stringify(size)); assert.deepEqual(errors, []);
+  });
+
   test(`${kind}: stop, edit, delete, Chinese, phone`, async () => {
     const { page, asked } = await open(async (b) => { if (b.messages[0].content === "slow") await new Promise((r) => setTimeout(r, 3000)); return stream({ content: "done" }); }, { locale: "zh-CN", viewport: { width: 390, height: 800 } });
     assert.equal(await page.getAttribute("#input", "placeholder"), "直接问。"); await page.getByText("不用注册，不用 key，不花钱").waitFor();

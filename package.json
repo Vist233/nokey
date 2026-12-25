@@ -1,6 +1,6 @@
 {
   "name": "nokey",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -11,6 +11,7 @@
   "devDependencies": {
     "esbuild": "^0.25.0",
     "playwright": "^1.50.0",
-    "sakura-agent": "0.2.14"
+    "sakura-agent": "0.2.14",
+    "temml": "0.14.1"
   }
 }

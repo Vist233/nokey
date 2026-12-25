@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>nokey: free AI chat in one HTML file</title>
-<meta name="description" content="Free AI chat in one 50 KB HTML file. No account, no API key, no install.">
+<meta name="description" content="Free AI in one HTML file: it searches, reads pages, runs code. No account, no API key, no install.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="nokey: free AI chat in one HTML file">
 <meta property="og:description" content="No account, no API key, no install.">
@@ -50,21 +50,23 @@ footer > div { border-top: 1px solid var(--line); padding: 30px 0 60px; display:
 <main>
   <div class="hero">
     <h1><span class="en" lang="en">Free AI chat in one HTML file.</span><span class="zh" lang="zh-CN">一个 HTML 文件，免费用 AI 聊天。</span></h1>
-    <p class="lead en" lang="en">No account, no API key, no install. Open the file and ask.</p><p class="lead zh" lang="zh-CN">不用注册，不用 API key，不用安装。打开文件就能问。</p>
+    <p class="lead en" lang="en">No account, no API key, no install. Open the file and ask. It searches the web, reads pages, runs code and works on your files.</p><p class="lead zh" lang="zh-CN">不用注册，不用 API key，不用安装。打开文件就能问。会上网查、读网页、跑代码，也能处理你的文件。</p>
     <div class="actions"><a class="button main" href="../index.html"><span class="en" lang="en">Open App</span><span class="zh" lang="zh-CN">直接使用</span></a><a class="button" href="../nokey.html" download><span class="en" lang="en">Download HTML</span><span class="zh" lang="zh-CN">下载单文件</span></a><a class="plain" href="https://github.com/Vist233/nokey"><span class="en" lang="en">GitHub repository</span><span class="zh" lang="zh-CN">GitHub 仓库</span></a></div>
-    <p class="note en" lang="en">50 KB · MIT licence</p><p class="note zh" lang="zh-CN">50 KB · MIT 许可证</p>
+    <p class="note en" lang="en">470 KB · MIT licence</p><p class="note zh" lang="zh-CN">470 KB · MIT 许可证</p>
   </div>
   <section class="shot"><figure class="edge"><img src="../docs/run.png" width="1920" height="1290" alt="A snake game written by a free model, running inside the chat" loading="eager"><figcaption><span class="en" lang="en">A game written by a free model, running inside the chat.</span><span class="zh" lang="zh-CN">免费模型写的贪吃蛇，直接在对话里运行。</span></figcaption></figure></section>
   <section id="features"><h2><span class="en" lang="en">What it does</span><span class="zh" lang="zh-CN">功能</span></h2>
   <div class="list">
+    <div><h3><span class="en" lang="en">Search and read</span><span class="zh" lang="zh-CN">查和读</span></h3><p class="en" lang="en">Looks things up on the web and names its sources. You see each step.</p><p class="zh" lang="zh-CN">上网查资料并给出来源，每一步你都看得到。</p></div>
+    <div><h3><span class="en" lang="en">Calculate</span><span class="zh" lang="zh-CN">算</span></h3><p class="en" lang="en">Runs code in a closed frame instead of guessing numbers. Formulas are drawn.</p><p class="zh" lang="zh-CN">在隔离的框架里运行代码，不靠猜；公式正常显示。</p></div>
     <div><h3><span class="en" lang="en">Auto</span><span class="zh" lang="zh-CN">自动</span></h3><p class="en" lang="en">Picks a free model. When it is full, down or silent for 20 seconds, the next one answers.</p><p class="zh" lang="zh-CN">选一个免费模型；满了、挂了或 20 秒没反应，就换下一个。</p></div>
     <div><h3><span class="en" lang="en">Compare</span><span class="zh" lang="zh-CN">对比</span></h3><p class="en" lang="en">Up to four models side by side. Each remembers its own conversation.</p><p class="zh" lang="zh-CN">最多四个模型并排回答，各自记住自己的上下文。</p></div>
     <div><h3><span class="en" lang="en">Run</span><span class="zh" lang="zh-CN">运行</span></h3><p class="en" lang="en">Pages and games from a model run in a frame that cannot reach your chats.</p><p class="zh" lang="zh-CN">模型写的网页和小游戏在隔离的框架里运行，碰不到你的对话。</p></div>
-    <div><h3><span class="en" lang="en">Files</span><span class="zh" lang="zh-CN">文件</span></h3><p class="en" lang="en">Ask about pictures and text files. Save chats to a file or export one as Markdown.</p><p class="zh" lang="zh-CN">可以看图、读文本文件。对话能存成文件，或导出为 Markdown。</p></div>
-  </div><figure class="gap edge"><img class="en" src="../docs/compare-en.png" width="1920" height="1290" alt="Three free models answer the same question side by side" loading="lazy"><img class="zh" src="../docs/compare-zh.png" width="1920" height="1290" alt="三个免费模型并排回答同一个问题" loading="lazy"></figure></section>
+    <div><h3><span class="en" lang="en">Files</span><span class="zh" lang="zh-CN">文件</span></h3><p class="en" lang="en">Ask about pictures, tables and long texts. The model calculates with them and can give you a new file.</p><p class="zh" lang="zh-CN">可以看图、读表格和长文本。模型能用它们计算，还能生成新文件给你。</p></div>
+  </div><figure class="gap edge"><img class="en" src="../docs/compare-en.png" width="1920" height="1290" alt="Two free models answer the same question side by side" loading="lazy"><img class="zh" src="../docs/compare-zh.png" width="1920" height="1290" alt="两个免费模型并排回答同一个问题" loading="lazy"></figure></section>
   <section id="limits"><h2><span class="en" lang="en">Good to know</span><span class="zh" lang="zh-CN">使用前须知</span></h2>
   <ul class="limits">
-    <li><span class="en" lang="en"><b>Not private.</b> These services may keep what you write and train on it.</span><span class="zh" lang="zh-CN"><b>不适合隐私内容。</b>这些服务可能会保存你写的内容并用于训练。</span></li>
+    <li><span class="en" lang="en"><b>Not private.</b> These services may keep what you write and train on it. Searches and page addresses go to Parallel or Exa.</span><span class="zh" lang="zh-CN"><b>不适合隐私内容。</b>这些服务可能会保存你写的内容并用于训练。搜索的词和网址会发给 Parallel 或 Exa。</span></li>
     <li><span class="en" lang="en"><b>Two services, each with a limit per internet address.</b> <a href="https://kilo.ai/docs/gateway/authentication">Kilo Gateway</a>: a number for each hour that it does not name. <a href="https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities">OVHcloud AI Endpoints</a>: 2 a minute. Your browser asks them directly.</span><span class="zh" lang="zh-CN"><b>两家服务，按网络地址限额。</b><a href="https://kilo.ai/docs/gateway/authentication">Kilo Gateway</a> 每小时有上限但没有公布数字，<a href="https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities">OVHcloud AI Endpoints</a> 每分钟 2 次。由你的浏览器直接访问。</span></li>
     <li><span class="en" lang="en"><b>It cannot cost you anything.</b> There is no place to enter a key or a card, and paid models are not shown.</span><span class="zh" lang="zh-CN"><b>不会产生费用。</b>没有填 key 或绑卡的地方，付费模型不会显示。</span></li>
     <li><span class="en" lang="en"><b>Good models, not the best.</b> Sometimes they are busy. Most answers take seconds, now and then a minute.</span><span class="zh" lang="zh-CN"><b>模型够用，但不是最强的。</b>有时会忙，通常几秒回答，偶尔要一分钟。</span></li>

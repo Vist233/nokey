@@ -57,6 +57,7 @@ function history(turns, column) {
 
 // The text files of a chat: what the person attached and what earlier answers made. A newer file replaces an older one of the same name.
 const filesUntil = (turns, column) => [...new Map(turns.flatMap((x) => x.files || (x.answers[column] || x.answers[0]).made || []).filter((f) => f.kind === "text").map((f) => [f.name, f])).values()];
+const LONGEST_LEAD = 400;
 const LONG_FILE = 20_000; // characters; a longer file is not sent, the model searches in it
 const isLong = (f) => f.kind === "text" && f.data.length > LONG_FILE;
 async function answerOne(answer, messages, textFiles, sight, signal, changed) {
@@ -73,6 +74,8 @@ async function answerOne(answer, messages, textFiles, sight, signal, changed) {
     const on = {
       text(piece) { answer.text += piece; answer.first ??= performance.now() - started; changed(); }, thought(piece) { answer.thought += piece; changed(); },
       again() { if (answer.text.trim()) answer.thought += `${answer.text}\n`; answer.text = ""; changed(); },
+      // A short word before the work is for the person; long ones are the model thinking aloud.
+      before() { const words = answer.text.trim(); if (!words) return; if (words.length > LONGEST_LEAD) answer.thought += `${words}\n`; else if (!answer.lead?.includes(words)) answer.lead = [...(answer.lead || []), words]; answer.text = ""; changed(); },
       begin(call) { answer.steps.push({ id: call.id, name: call.name, input: Object.values(call.args).join(" "), result: "" }); changed(); },
       end(call, text, failed) { const step = answer.steps.findLast((x) => x.id === call.id); if (step) Object.assign(step, { result: text || " ", failed }); changed(); },
     };
@@ -159,12 +162,12 @@ setCodeBlock((language, code, closed) => {
 function sources(answer) {
   if (/https?:\/\//.test(answer.text)) return [];
   const given = (answer.steps || []).filter((s) => !s.failed && ["web_search", "read_page"].includes(s.name)).flatMap((s) => `${s.input}\n${s.result}`.match(/https?:\/\/[^\s)\]"'<>]+/g) || []), sites = new Map();
-  for (const url of given) if (URL.canParse(url) && !sites.has(new URL(url).hostname)) sites.set(new URL(url).hostname, url);
+  for (const url of given) { const site = URL.canParse(url) && new URL(url).hostname.replace(/^www\./, ""); if (site && !sites.has(site)) sites.set(site, url); }
   return [...sites.values()].slice(0, 5);
 }
 function drawAnswer(view, answer, live) {
   // On the left what happened, on the right what came out of it.
-  const ledger = [el("header", {}, el("b", {}, answer.name || t("auto")), el("small", {}, answer.service || ""), live && !answer.text ? el("span", { className: "pulse", role: "status", ariaLabel: t("thinking") }) : null)], body = [el("div", { className: "text" }, markdown(answer.text))];
+  const ledger = [el("header", {}, el("b", {}, answer.name || t("auto")), el("small", {}, answer.service || ""), live && !answer.text ? el("span", { className: "pulse", role: "status", ariaLabel: t("thinking") }) : null)], body = [...(answer.lead || []).map((words) => el("div", { className: "lead" }, markdown(words))), el("div", { className: "text" }, markdown(answer.text))];
   if (answer.thought) ledger.push(el("details", { className: "thoughts", open: view.querySelector(".thoughts")?.open || false }, el("summary", {}, t(live && !answer.text ? "thinking" : "thought")), el("div", {}, answer.thought.slice(-20_000))));
   const open = [...view.querySelectorAll(".steps details")].map((d) => d.open);
   if (answer.steps?.length) ledger.push(el("div", { className: "steps" }, answer.steps.map((s, i) => el("details", { open: Boolean(open[i]), className: s.failed ? "failed" : !s.result && live ? "now" : "" }, el("summary", {}, icon(s.name), el("b", {}, toolName(s.name)), el("span", {}, ` ${s.input.slice(0, 160)}`)), el("div", {}, s.result.slice(0, 4000))))));

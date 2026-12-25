@@ -28,7 +28,7 @@ export const chats = {
 
 const text = (x) => typeof x === "string";
 const isFile = (f) => text(f?.name) && text(f.data) && (f.kind === "text" || (f.kind === "image" && f.data.startsWith("data:image/")));
-const isAnswer = (a) => text(a?.text) && text(a.thought) && text(a.pick) && Array.isArray(a.skipped) && a.skipped.every(text) && (a.steps === undefined || (Array.isArray(a.steps) && a.steps.every((s) => text(s?.name) && text(s.input) && text(s.result)))) && (a.made === undefined || (Array.isArray(a.made) && a.made.every(isFile)));
+const isAnswer = (a) => text(a?.text) && text(a.thought) && text(a.pick) && Array.isArray(a.skipped) && a.skipped.every(text) && (a.steps === undefined || (Array.isArray(a.steps) && a.steps.every((s) => text(s?.name) && text(s.input) && text(s.result)))) && (a.lead === undefined || (Array.isArray(a.lead) && a.lead.every(text))) && (a.made === undefined || (Array.isArray(a.made) && a.made.every(isFile)));
 const isTurn = (x) => (x?.role === "user" ? text(x.text) && Array.isArray(x.files) && x.files.every(isFile) : x?.role === "assistant" && Array.isArray(x.answers) && x.answers.length > 0 && x.answers.every(isAnswer));
 // Whether something from a file or the database has the shape the page can draw.
 export const isChat = (c) => text(c?.id) && text(c.title) && Number.isFinite(c.changed) && Array.isArray(c.turns) && c.turns.every(isTurn);

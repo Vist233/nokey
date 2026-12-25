@@ -9,7 +9,7 @@ const stream = (...deltas) => ({ status: 200, headers: { ...headers, "content-ty
 const use = (name, input, before) => stream(...(before ? [{ content: before }] : []), { tool_calls: [{ index: 0, id: "call_1", type: "function", "function": { name, arguments: JSON.stringify(input) } }] });
 const json = (status, body, more = {}) => ({ status, headers: { ...headers, ...more, "content-type": "application/json" }, body: JSON.stringify(body) });
 const found = (text) => json(200, { jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text }] } });
-const page1 = found(JSON.stringify({ results: [{ title: "Looms", url: "https://looms.example/a", excerpts: ["Cartwright, 1785"] }] }));
+const page1 = found(JSON.stringify({ results: [{ title: "Looms", url: "https://looms.example/a", excerpts: ["Cartwright, 1785"] }, { title: "Again", url: "https://www.looms.example/b", excerpts: ["the same site"] }] }));
 
 for (const kind of (process.env.BROWSERS || "chromium").split(",")) {
   let browser; before(async () => { browser = await engines[kind].launch(); }); after(() => browser.close());
@@ -32,7 +32,8 @@ for (const kind of (process.env.BROWSERS || "chromium").split(",")) {
     await say(page, "who made the power loom?"); assert.equal(await page.locator(".text").innerText(), "Found: Cartwright, 1785");
     assert.match(await page.locator(".steps summary").innerText(), /Searched the web\s+power loom/); assert.equal(fetched[0].host, "search.parallel.ai"); assert.equal(fetched[0].key, undefined);
     assert.ok(asked[0].tools.some((x) => x["function"].name === "web_search")); assert.match(asked[0].messages[0].content, /Today is 20\d\d-/);
-    await page.reload(); await page.click("#menu"); await page.locator("#chats button").first().click(); assert.equal(await page.locator(".steps summary").count(), 1); assert.deepEqual(errors, []);
+    assert.equal(await page.locator(".lead").innerText(), "Let me look."); assert.equal(await page.locator(".thoughts").count(), 0); assert.match(asked[0].messages[0].content, /Before your first tool call, tell the person/);
+    await page.reload(); await page.click("#menu"); await page.locator("#chats button").first().click(); assert.equal(await page.locator(".lead").innerText(), "Let me look."); assert.equal(await page.locator(".steps summary").count(), 1); assert.deepEqual(errors, []);
   });
   test(`${kind}: a full search service is replaced by the other`, async () => {
     const { page, fetched } = await open((b) => last(b).role === "tool" ? stream({ content: last(b).content }) : use("web_search", { query: "x" }), (host) => host === "mcp.exa.ai" ? found("from Exa") : json(429, { error: { message: "full" } }));

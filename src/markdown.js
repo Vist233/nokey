@@ -1,8 +1,12 @@
 // Markdown to page elements. Text from a model never becomes HTML: every piece goes in as text.
+import { formula } from "./formula.js";
 
 function make(tag, ...children) { const e = document.createElement(tag); e.append(...children); return e; }
 
-const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([^_]+?)__|\*([^*\s][^*]*?)\*|~~([\s\S]+?)~~|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"。，；：！？、）])/g;
+// A formula in the line: $$x$$, \[x\], \(x\) or $x$. A single $ counts only when it touches the formula and no letter or digit follows, so "$5 and $10" stays money.
+const TEX = /(?<!\\)\$\$([^$]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|(?<![\\$\w])\$(?![\s$])((?:\\.|[^$\\\n`])*?)(?<!\s)\$(?![\w$])/;
+// A bare address ends where Chinese text begins.
+const INLINE = new RegExp(/(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([^_]+?)__|\*([^*\s][^*]*?)\*|~~([\s\S]+?)~~|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()　-〿一-鿿＀-￯]+[^\s<>().,;:!?'"　-〿一-鿿＀-￯])/.source + `|${TEX.source}`, "g");
 
 export function inline(text) {
   const out = [];
@@ -14,6 +18,7 @@ export function inline(text) {
     else if (m[3] ?? m[4]) out.push(make("strong", ...inline(m[3] ?? m[4])));
     else if (m[5]) out.push(make("em", ...inline(m[5])));
     else if (m[6]) out.push(make("del", ...inline(m[6])));
+    else if (m[10] ?? m[11] ?? m[12] ?? m[13]) out.push(formula(m[10] ?? m[11] ?? m[12] ?? m[13], Boolean(m[10] ?? m[11])) ?? m[0]);
     else { const a = make("a", ...(m[7] ? inline(m[7]) : [m[9]])); a.href = m[8] || m[9]; a.target = "_blank"; a.rel = "noopener noreferrer"; out.push(a); }
   }
   if (last < text.length) out.push(text.slice(last));
@@ -40,6 +45,15 @@ function list(lines) {
   return root;
 }
 
+// A formula on lines of its own. Returns [element, number of lines] or null.
+const DISPLAY = /^\s*(?:\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|(\\begin\{([a-z]+\*?)\}[\s\S]+?\\end\{\4\}))[ \t]*([.,;:。，；：]?)[ \t]*(?=\n|$)/, BEGINS = /^\s*(\$\$|\\\[|\\begin\{)/, LONGEST = 80;
+function display(lines, i) {
+  const m = BEGINS.test(lines[i]) && lines.slice(i, i + LONGEST).join("\n").match(DISPLAY), box = m && formula(m[1] ?? m[2] ?? m[3], true);
+  if (!box) return null;
+  if (m[5]) box.append(m[5]);
+  return [box, m[0].split("\n").length];
+}
+
 // `onCode(language, code, closed)` makes the element of a code block.
 let codeBlock = (language, code) => make("pre", make("code", code));
 export function setCodeBlock(maker) { codeBlock = maker; }
@@ -59,6 +73,8 @@ export function markdown(text) {
       i++;
       continue;
     }
+    const shown = display(lines, i);
+    if (shown) { out.push(shown[0]); i += shown[1]; continue; }
     const heading = line.match(/^(#{1,6})\s+(.*?)\s*#*$/);
     if (heading) { out.push(make(`h${Math.min(heading[1].length + 1, 6)}`, ...inline(heading[2]))); i++; continue; }
     if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { out.push(make("hr")); i++; continue; }
@@ -83,7 +99,7 @@ export function markdown(text) {
       continue;
     }
     const paragraph = [];
-    while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|>|#{1,6}\s)/.test(lines[i]) && !(paragraph.length && ITEM.test(lines[i]))) paragraph.push(lines[i++]);
+    while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|>|#{1,6}\s)/.test(lines[i]) && !(paragraph.length && (ITEM.test(lines[i]) || display(lines, i)))) paragraph.push(lines[i++]);
     const p = make("p");
     paragraph.forEach((part, k) => { if (k) p.append(make("br")); p.append(...inline(part.trim())); });
     out.push(p);
