@@ -47,10 +47,13 @@ test("only a model that can take the question is asked", async (t) => {
   assert.deepEqual(names(), ["small", "noTools", "blind", "seeing"]); const long = await ask({ messages: [{ role: "user", content: "word ".repeat(100_000) }] }); assert.equal(long.status, 503); assert.match((await long.json()).error.message, /too long/);
 });
 test("a chosen model is asked alone, and its error arrives", async (t) => {
-  const { ask, names } = await world(t, { full: bad.full, fine }); const r = await ask({ model: "s/full" }); assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "60"); assert.match((await r.json()).error.message, /limit/); assert.equal((await ask({ model: "fine" })).status, 200); assert.equal((await ask({ model: "gpt-9" })).status, 404); assert.deepEqual(names(), ["full", "fine"]);
+  const { ask, names } = await world(t, { full: bad.full, fine }); const r = await ask({ model: "s/full" }); assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "60"); assert.match((await r.json()).error.message, /free allowance/); assert.equal((await ask({ model: "fine" })).status, 200); assert.equal((await ask({ model: "gpt-9" })).status, 404); assert.deepEqual(names(), ["full", "fine"]);
 });
 test("the person's own order for auto", async (t) => { const { ask, names } = await world(t, { a: fine, b: fine, c: bad.full }, { only: ["s/c", "b"] }); await (await ask({})).text(); assert.deepEqual(names(), ["c", "b"]); });
-test("everything full: one clear answer that can be tried again", async (t) => { const { ask } = await world(t, { full: bad.full, empty: bad.empty }), r = await ask({}); assert.equal(r.status, 429); assert.equal(r.headers.get("retry-after"), "60"); assert.match((await r.json()).error.message, /s\/full: 429 limit\ns\/empty: empty answer/); });
+test("everything full: said at once and plainly, without the services' advertisements, and the tool does not go on trying in silence", async (t) => {
+  const advert = { answer: (r) => json(r, 429, { error: { message: "Sign up, or top up $5 now" } }) }, { ask, address } = await world(t, { full: advert, empty: bad.empty });
+  for (const r of [await ask({}), await claude(address, {}), await ask({ model: "full" })]) { assert.equal(r.status, 429); assert.equal(r.headers.get("x-should-retry"), "false"); const { error } = await r.json(); assert.match(error.message, /free allowance/); assert.doesNotMatch(error.message, /Sign up|\$/); }
+});
 test("a web page or another address cannot use it", async (t) => {
   const { ask, names, address } = await world(t, { fine }); assert.equal((await ask({}, { origin: "https://example.com" })).status, 403); assert.equal((await ask({}, { origin: "null" })).status, 403);
   const status = await new Promise((done) => rawRequest(`${address}/v1/models`, { headers: { host: "evil.example" } }, (r) => { r.resume(); done(r.statusCode); }).end()); assert.equal(status, 403); assert.deepEqual(names(), []);

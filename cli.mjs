@@ -38,8 +38,8 @@ function surroundings(address) {
   return { claude, all: { ...process.env, ...claude, OPENAI_BASE_URL: `${address}/v1`, OPENAI_API_BASE: `${address}/v1`, OPENAI_API_KEY: "nokey", OPENAI_MODEL: AUTO, OPENCODE_CONFIG_CONTENT: JSON.stringify(opencode) } };
 }
 
-const answered = new Map(), quiet = Boolean(program);
-const server = createEndpoint({ only, log: (line, model) => { if (model) answered.set(model, (answered.get(model) || 0) + 1); if (!quiet) console.error(line); } });
+let refused = 0; const answered = new Map(), quiet = Boolean(program);
+const server = createEndpoint({ only, log: (line, model) => { if (model) answered.set(model, (answered.get(model) || 0) + 1); else refused++; if (!quiet) console.error(line); } });
 await new Promise((ready) => { server.once("error", (e) => stop(e.code === "EADDRINUSE" ? `Port ${port} is taken. Is nokey running already? Otherwise: nokey --port ${port + 1}` : e.message)); server.listen(port, "127.0.0.1", ready); });
 const address = `http://127.0.0.1:${server.address().port}`, close = () => { server.close(); server.closeAllConnections(); };
 const list = program && program !== "models" && !only.length ? [] : (await (await fetch(`${address}/v1/models`)).json()).data;
@@ -55,5 +55,5 @@ else {
   const args = basename(program) === "claude" ? ["--settings", JSON.stringify({ env: claude, permissions: { defaultMode: "default" } }), ...rest] : rest, child = spawn(program, args, { stdio: "inherit", env: all });
   process.on("SIGINT", () => {}); for (const s of ["SIGTERM", "SIGHUP"]) process.on(s, () => child.kill(s));
   child.on("error", (e) => { close(); stop(e.code === "ENOENT" ? `"${program}" is not installed on this computer. What nokey can do: nokey help` : e.message); });
-  child.on("exit", (code, signal) => { close(); console.error(answered.size ? `nokey: answered by ${[...answered].map(([m, n]) => `${m} (${n})`).join(", ")}` : `nokey: "${program}" asked nokey nothing. It may use its own settings.`); process.exitCode = code ?? (signal ? 1 : 0); });
+  child.on("exit", (code, signal) => { close(); console.error(answered.size ? `nokey: answered by ${[...answered].map(([m, n]) => `${m} (${n})`).join(", ")}` : refused ? "nokey: no free model answered. The allowance of your internet address may be used up; try again later." : `nokey: "${program}" asked nokey nothing. It may use its own settings.`); process.exitCode = code ?? (signal ? 1 : 0); });
 }

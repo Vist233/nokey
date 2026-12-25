@@ -15,6 +15,8 @@ function needs(body) {
   const pictures = parts.some((p) => p?.type === "image_url"), letters = JSON.stringify(body.messages || [], (key, value) => (key === "image_url" ? "" : value)).length + JSON.stringify(body.tools || []).length;
   return { pictures, tools: Boolean(body.tools?.length), context: letters / LETTERS_PER_TOKEN };
 }
+// What the services write themselves here is mostly an advertisement.
+const used = () => new ServiceError("nokey: the free allowance of your internet address is used up for now. The services count by the hour or the minute; try again later.", 429, 60_000);
 const says = (part) => Boolean(part && (part.content || part.reasoning || part.reasoning_content || part.tool_calls?.length));
 
 // Reads the beginning of a stream until the model has said something, so that a full or broken service can still be replaced. Returns what was read.
@@ -84,8 +86,8 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
       try { got = await ask(model, body, gone.signal); } catch (error) {
         if (gone.signal.aborted) return;
         resting.set(nameOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : [401, 402, 403, 404].includes(error.status) ? LIST_LIFE : 30_000)));
-        tried.push(`${nameOf(model)}: ${error.message}`); log(`  ${tried.at(-1)}`);
-        if (options.length === 1) throw error;
+        tried.push({ name: nameOf(model), why: error.message, full: error.status === 429 }); log(`  ${nameOf(model)}: ${error.message}`);
+        if (options.length === 1) throw error.status === 429 ? used() : error;
         continue;
       }
       const name = got.model || model.id, real = name === model.id ? "" : ` (answered by ${name})`;
@@ -97,7 +99,7 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
       catch (error) { if (!gone.signal.aborted) { log(`  ${nameOf(model)} broke off: ${error.message}`); response.destroy(); } }
       return;
     }
-    throw new ServiceError(`All free models are full or down at the moment. Try again in a minute.\n${tried.join("\n")}`, 429, 60_000);
+    throw tried.some((t) => t.full) ? used() : new ServiceError(`None of the free models answers at the moment. Try again in a minute.\n${tried.map((t) => `${t.name}: ${t.why}`).join("\n")}`, 503, 60_000);
   }
   return createServer(async (request, response) => {
     const { pathname } = new URL(request.url, "http://x");
@@ -111,7 +113,7 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
     } catch (error) {
       if (response.headersSent) return response.destroy();
       const status = error.status >= 400 && error.status < 600 ? error.status : 500;
-      send(response, status, pathname.startsWith("/v1/messages") ? toError(status, error.message) : { error: { message: error.message, type: "nokey", code: status } }, error.wait ? { "retry-after": Math.ceil(error.wait / 1000) } : {});
+      send(response, status, pathname.startsWith("/v1/messages") ? toError(status, error.message) : { error: { message: error.message, type: "nokey", code: status } }, { ...(error.wait ? { "retry-after": Math.ceil(error.wait / 1000) } : {}), "x-should-retry": "false" }); // nokey has tried them all; a tool that repeats in silence looks frozen
     }
   });
 }
