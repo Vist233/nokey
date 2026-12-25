@@ -1,8 +1,10 @@
 import { providers, firstModels, readModels, autoOrder } from "./providers.js";
-import { chat as request, listModels } from "./api.js";
+import { listModels } from "./api.js";
+import { conversation, work } from "./agent.js";
+import { toolsFor, toolSystem } from "./tools.js";
 import { markdown, setCodeBlock } from "./markdown.js";
 import { chats as store, isChat, onTrouble, settings, saveSettings } from "./store.js";
-import { t, pick, examples, languageCode } from "./text.js";
+import { t, pick, examples, languageCode, toolName } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
 function el(tag, props = {}, ...children) {
@@ -15,7 +17,7 @@ function el(tag, props = {}, ...children) {
 }
 
 const PATIENCE_AUTO = 20_000, PATIENCE = 90_000; // how long a silent model is waited for
-const MOST_PICKS = 4, IMAGE_SIDE = 1536, TEXT_LIMIT = 200_000;
+const MOST_PICKS = 4, IMAGE_SIDE = 1536, TEXT_LIMIT = 5_000_000, SENT_LIMIT = 200_000;
 const GONE = [401, 402, 403, 404]; // the model is no longer free or no longer there
 const removed = new Set();
 let all = [], current = null, files = [], running = null;
@@ -38,7 +40,7 @@ async function loadModels(s) {
 // Answers
 
 function content(turn) {
-  const texts = turn.files.filter((f) => f.kind === "text").map((f) => `File ${f.name}:\n\`\`\`\n${f.data}\n\`\`\``), text = [...texts, turn.text].filter(Boolean).join("\n\n");
+  const texts = turn.files.filter((f) => f.kind === "text").map((f) => settings.tools && isLong(f) ? `[The person attached the file ${f.name}, ${f.data.length} characters. Look into it with search_files.] It begins:\n${f.data.slice(0, 600)}` : `File ${f.name}:\n\`\`\`\n${f.data}\n\`\`\``), text = [...texts, turn.text].filter(Boolean).join("\n\n");
   const images = turn.files.filter((f) => f.kind === "image");
   return images.length ? [{ type: "text", text }, ...images.map((f) => ({ type: "image_url", image_url: { url: f.data } }))] : text;
 }
@@ -52,22 +54,34 @@ function history(turns, column) {
   return messages;
 }
 
-async function answerOne(answer, messages, sight, signal, changed) {
+const LONG_FILE = 20_000; // characters; a longer file is not sent, the model searches in it
+const isLong = (f) => f.kind === "text" && f.data.length > LONG_FILE;
+async function answerOne(answer, messages, textFiles, sight, signal, changed) {
+  const log = await conversation(messages), tools = settings.tools ? toolsFor(textFiles) : [], toolless = new Set();
   const auto = answer.pick === "auto", now = Date.now();
   let options = auto ? autoOrder(everyService(), usableModels(), sight) : [modelOf(answer.pick)].filter(Boolean);
   if (auto) { const awake = options.filter((m) => (resting.get(pickOf(m)) || 0) < now); options = awake.length ? awake : options; }
   if (!options.length) throw new Error(t(sight ? "noSight" : "noModel"));
   let last;
-  for (const model of options) {
-    const s = service(model.provider), started = performance.now();
+  for (let i = 0; i < options.length; i++) {
+    const model = options[i], s = service(model.provider), started = performance.now();
     Object.assign(answer, { service: s.name, name: model.name, text: "", thought: "" });
+    const plain = s.plain || toolless.has(model), usable = plain ? [] : tools, system = [settings.system, usable.length ? toolSystem() : ""].filter(Boolean).join("\n\n");
+    const on = {
+      text(piece) { answer.text += piece; answer.first ??= performance.now() - started; changed(); }, thought(piece) { answer.thought += piece; changed(); },
+      again() { if (answer.text.trim()) answer.thought += `${answer.text}\n`; answer.text = ""; changed(); },
+      begin(call) { answer.steps.push({ id: call.id, name: call.name, input: Object.values(call.args).join(" "), result: "" }); changed(); },
+      end(call, text, failed) { const step = answer.steps.findLast((x) => x.id === call.id); if (step) Object.assign(step, { result: text || " ", failed }); changed(); },
+    };
     changed();
     try {
-      answer.reason = await request(s, model.id, messages, signal, auto ? PATIENCE_AUTO : PATIENCE, (text, thought) => { answer.text += text; answer.thought += thought; answer.first ??= performance.now() - started; changed(); });
+      answer.reason = await work({ log, service: s, model, system, tools: usable, signal, patience: auto ? PATIENCE_AUTO : PATIENCE, on });
+      if (signal.aborted) answer.stopped = true;
       answer.seconds = (performance.now() - started) / 1000;
       return;
     } catch (error) {
       if (signal.aborted) { answer.stopped = true; return; }
+      if (error.status === 400 && usable.length && /tool|function/i.test(error.message)) { toolless.add(model); i--; continue; }
       last = error;
       if (answer.text || !auto) throw error; // half an answer is kept, not replaced
       resting.set(pickOf(model), Date.now() + (error.wait || (error.status === 504 ? 600_000 : GONE.includes(error.status) ? 3_600_000 : 30_000)));
@@ -79,7 +93,7 @@ async function answerOne(answer, messages, sight, signal, changed) {
 
 async function respond() {
   const turns = current.turns, sight = turns.some((x) => x.role === "user" && x.files.some((f) => f.kind === "image")), chat = current;
-  const turn = { role: "assistant", answers: settings.picks.map((p) => ({ pick: p, text: "", thought: "", skipped: [] })) };
+  const turn = { role: "assistant", answers: settings.picks.map((p) => ({ pick: p, text: "", thought: "", steps: [], skipped: [] })) };
   const before = turns.slice();
   turns.push(turn);
   const mine = running = new AbortController(), signal = mine.signal;
@@ -88,7 +102,7 @@ async function respond() {
   await Promise.all(turn.answers.map(async (answer, i) => {
     let waiting = false;
     const changed = () => { if (waiting) return; waiting = true; requestAnimationFrame(() => { waiting = false; if (chat === current) keepBottom(() => drawAnswer(views[i], answer, !answer.done)); }); };
-    try { await answerOne(answer, history(before, i), sight, signal, changed); } catch (error) { answer.error = error.message; }
+    try { await answerOne(answer, history(before, i), before.flatMap((x) => (x.files || []).filter(isLong)), sight, signal, changed); } catch (error) { answer.error = error.message; }
     answer.done = true;
     if (chat === current) keepBottom(() => drawAnswer(views[i], answer, false));
   }));
@@ -149,6 +163,7 @@ function drawAnswer(view, answer, live) {
     const open = view.querySelector("details")?.open || false;
     parts.push(el("details", { open }, el("summary", {}, t(live && !answer.text ? "thinking" : "thought")), el("div", {}, answer.thought.slice(-20_000))));
   }
+  if (answer.steps?.length) parts.unshift(parts.shift(), el("div", { className: "steps" }, answer.steps.map((s, i) => el("details", { open: view.querySelectorAll(".steps details")[i]?.open || false, className: s.failed ? "failed" : "" }, el("summary", {}, el("b", {}, toolName(s.name)), ` ${s.input.slice(0, 160)}`, !s.result && live ? el("span", { className: "pulse" }) : null), el("div", {}, s.result.slice(0, 4000))))));
   parts.push(el("div", { className: "text" }, markdown(answer.text)));
   if (answer.error) parts.push(el("p", { className: "bad", style: "white-space:pre-wrap" }, answer.error));
   if (answer.reason === "length") parts.push(el("p", { className: "soft" }, t("cutOff")));
@@ -256,7 +271,7 @@ async function take(list) {
   for (const file of list) {
     try {
       if (file.type.startsWith("image/")) { files.push({ kind: "image", name: file.name, data: await smaller(file) }); continue; }
-      if (file.size > TEXT_LIMIT) { note(`${file.name} ${t("tooBig")} ${TEXT_LIMIT / 1000} KB`, true); continue; }
+      const most = settings.tools ? TEXT_LIMIT : SENT_LIMIT; if (file.size > most) { note(`${file.name} ${t("tooBig")} ${most / 1000} KB`, true); continue; }
       files.push({ kind: "text", name: file.name, data: new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()) });
     } catch { note(`${file.name} ${t("notText")}`, true); }
   }
@@ -271,6 +286,7 @@ function start() {
   document.documentElement.lang = languageCode();
   document.documentElement.classList.toggle("dark", settings.theme ? settings.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
   $("new").textContent = `+ ${t("newChat")}`; $("services").textContent = t("services"); $("settings").textContent = t("settings"); $("menu").ariaLabel = t("menu");
+  $("tools").textContent = t("tools"); $("tools").title = t("toolsText"); $("tools").ariaPressed = String(settings.tools);
   $("attach").textContent = "＋"; $("attach").title = $("attach").ariaLabel = t("attach"); $("input").placeholder = $("input").ariaLabel = t("message");
   note(t("privacy")); drawPicks(); drawTalk(); drawSend(); loadChats();
 }
@@ -280,6 +296,7 @@ $("write").onsubmit = (e) => { e.preventDefault(); if (running) running.abort();
 $("input").oninput = grow;
 $("input").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send($("input").value); } };
 $("input").onpaste = (e) => { if (e.clipboardData.files.length) { e.preventDefault(); take(e.clipboardData.files); } };
+$("tools").onclick = () => { saveSettings({ tools: !settings.tools }); $("tools").ariaPressed = String(settings.tools); };
 $("attach").onclick = () => $("file").click(); $("file").onchange = async () => { await take($("file").files); $("file").value = ""; };
 addEventListener("dragover", (e) => e.preventDefault()); addEventListener("drop", (e) => { e.preventDefault(); take(e.dataTransfer.files); });
 onTrouble(() => note(t("notStored"), true));

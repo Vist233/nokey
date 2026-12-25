@@ -1,5 +1,6 @@
 import { settings } from "./store.js";
 const words = {
+  tools: ["Tools", "工具"], toolsText: ["Web search, reading pages, code, weather, currencies, your files. What is searched goes to Parallel or Exa.", "全网搜索、读网页、运行代码、天气、汇率、查你的文件。搜索的内容会发给 Parallel 或 Exa。"],
   newChat: ["New chat", "新对话"], services: ["Free services", "免费服务"], settings: ["Settings", "设置"], hello: ["Ask anything. No account, no key.", "直接问，不用注册，不用 key。"],
   start: ["Free models from services that officially answer without an account. Nothing here can cost you money.", "使用官方允许匿名访问的免费模型，不会产生任何费用。"],
   privacy: ["Free services may keep what you write and train on it. Do not send anything private.", "免费服务可能会保存你的内容并用于训练，请不要发送隐私信息。"],
@@ -14,6 +15,8 @@ const words = {
   notStored: ["This browser cannot keep chats here (private window, or storage is full). They are gone when you close the page.", "这个浏览器不让保存对话（隐私窗口，或存储已满），关闭页面后对话会消失。"],
   tooBig: ["is larger than", "超过了"], notText: ["is not a picture or a text file", "不是图片或文本文件"], menu: ["Chats", "对话列表"], find: ["Find a model", "查找模型"], stopped: ["stopped", "已停止"], cutOff: ["The answer reached the length limit of the model.", "回答达到了模型的长度上限。"], sees: ["sees pictures", "能看图"],
 };
+const TOOLS = { web_search: ["Searched the web", "搜索网页"], read_page: ["Read a page", "读网页"], run_code: ["Ran code", "运行代码"], weather: ["Weather", "天气"], currency: ["Currency", "汇率"], search_files: ["Searched your files", "查找文件"] };
+export const toolName = (name) => TOOLS[name]?.[chinese() ? 1 : 0] ?? name;
 const chinese = () => (settings.language || navigator.language).startsWith("zh");
 export const t = (key) => words[key][chinese() ? 1 : 0];
 export const pick = (pair) => pair[chinese() ? 1 : 0];

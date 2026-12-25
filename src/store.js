@@ -28,7 +28,7 @@ export const chats = {
 
 const text = (x) => typeof x === "string";
 const isFile = (f) => text(f?.name) && text(f.data) && (f.kind === "text" || (f.kind === "image" && f.data.startsWith("data:image/")));
-const isAnswer = (a) => text(a?.text) && text(a.thought) && text(a.pick) && Array.isArray(a.skipped) && a.skipped.every(text);
+const isAnswer = (a) => text(a?.text) && text(a.thought) && text(a.pick) && Array.isArray(a.skipped) && a.skipped.every(text) && (a.steps === undefined || (Array.isArray(a.steps) && a.steps.every((s) => text(s?.name) && text(s.input) && text(s.result))));
 const isTurn = (x) => (x?.role === "user" ? text(x.text) && Array.isArray(x.files) && x.files.every(isFile) : x?.role === "assistant" && Array.isArray(x.answers) && x.answers.length > 0 && x.answers.every(isAnswer));
 // Whether something from a file or the database has the shape the page can draw.
 export const isChat = (c) => text(c?.id) && text(c.title) && Number.isFinite(c.changed) && Array.isArray(c.turns) && c.turns.every(isTurn);
@@ -36,10 +36,10 @@ export const isChat = (c) => text(c?.id) && text(c.title) && Number.isFinite(c.c
 function readSettings() {
   let kept;
   try { kept = JSON.parse(localStorage.nokey); } catch { /* none yet, damaged, or not allowed */ }
-  const { custom, picks, system, theme, language } = kept || {};
+  const { custom, picks, system, theme, language, tools } = kept || {};
   return {
     custom: text(custom?.base) ? { base: custom.base } : null, picks: Array.isArray(picks) && picks.length && picks.every(text) ? picks.slice(0, 4) : ["auto"],
-    system: text(system) ? system : "", theme: text(theme) ? theme : "", language: text(language) ? language : "",
+    system: text(system) ? system : "", theme: text(theme) ? theme : "", language: text(language) ? language : "", tools: tools !== false,
   };
 }
 export const settings = readSettings();

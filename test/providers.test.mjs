@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { providers, readModels, autoOrder } from "../src/providers.js";
-import { events } from "../src/api.js";
+import { searchFiles } from "../src/tools.js";
 
 const by = (id) => providers.find((p) => p.id === id);
 
@@ -19,12 +19,8 @@ test("Auto takes the best of each service before the second of any", () => {
   assert.deepEqual(autoOrder(providers, models, true).map((m) => m.id), ["nvidia/nemotron-3.5-super-vl:free", "Qwen3.8-27B"]);
 });
 
-test("events survive any split of the bytes", async () => {
-  const bytes = new TextEncoder().encode(': hello\n\ndata: {"a":"你好"}\r\n\r\ndata: [DONE]');
-  for (const size of [1, 2, 3, 7, 100]) {
-    const stream = new ReadableStream({ start(c) { for (let i = 0; i < bytes.length; i += size) c.enqueue(bytes.slice(i, i + size)); c.close(); } });
-    const got = [];
-    for await (const e of events(stream)) got.push(e);
-    assert.deepEqual(got, ['{"a":"你好"}', "[DONE]"]);
-  }
+test("words are found in files, the best place first, with the lines around it", () => {
+  const files = [{ name: "a.txt", data: "one\nInvoice 4471 Lindgren\nthree\nfour\nfive\nsix\nInvoice 9" }, { name: "b.txt", data: "nothing" }], found = searchFiles(files, "invoice LINDGREN");
+  assert.match(found, /^2 lines match/); assert.ok(found.indexOf("Lindgren") < found.indexOf("Invoice 9")); assert.match(found, /a\.txt, line 1:\none\nInvoice 4471/);
+  assert.match(searchFiles(files, "zebra"), /None of the words is in a\.txt, b\.txt/);
 });

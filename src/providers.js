@@ -4,9 +4,9 @@
 export const providers = [
   { id: "kilo", name: "Kilo Gateway", base: "https://api.kilo.ai/api/gateway", page: "https://kilo.ai/docs/gateway/authentication",
     limit: ["a number for each hour that Kilo does not name", "每小时有上限，Kilo 没有公布数字"], free: (id, model) => model?.isFree === true && !/toolcall/.test(id), best: [/kilo-auto\/free/, /solar-mini/, /nemotron-3\.5-super/, /particle/, /flint-v/, /omni/] },
-  // Its other models answer only one anonymous request a year.
+  // `plain`: a question with tools would be longer than it takes. Its other models answer only one anonymous request a year.
   { id: "ovh", name: "OVHcloud AI Endpoints", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities",
-    limit: ["2 requests a minute, 1,000 characters each", "每分钟 2 次，每次最多 1000 字符"], free: (id) => id === "Qwen3.8-27B", sees: () => true, best: [/Qwen/] },
+    limit: ["2 requests a minute, 1,000 characters each", "每分钟 2 次，每次最多 1000 字符"], plain: true, free: (id) => id === "Qwen3.8-27B", sees: () => true, best: [/Qwen/] },
 ];
 
 // Used until the live list has arrived, or when it cannot be loaded.
@@ -22,6 +22,7 @@ export function readModels(provider, answer) {
   return list.map((m) => ({ ...m, id: m.id || m.name })).filter((m) => m.id && provider.free(m.id, m)).map((m) => ({
     provider: provider.id, id: m.id,
     name: (m.name && m.name !== m.id ? m.name.replace(/^[^:]+: /, "").replace(/ \(free\)$/, "") : plainName(m.id)),
+    ...(Number(m.context_length) > 0 ? { context: Number(m.context_length) } : {}),
     sees: (m.architecture?.input_modalities || []).includes("image") || Boolean(provider.sees?.(m.id)),
   }));
 }
