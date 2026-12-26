@@ -22,13 +22,15 @@
 
 ## 为什么不需要 key
 
-有三家服务官方允许不登录使用。nokey 只是一个网页，从你的浏览器直接向它们提问，中间没有我们的服务器，也没有破解。上网搜索也一样：[Parallel](https://parallel.ai) 不需要 key，它满了就换 [Exa](https://exa.ai)。在线版用 Cloudflare 统计访问量，下载的文件里没有统计。
+有五家服务官方允许不登录使用。nokey 只是一个网页，从你的浏览器直接向它们提问，中间没有我们的服务器，也没有破解。上网搜索也一样：[Parallel](https://parallel.ai) 不需要 key，它满了就换 [Exa](https://exa.ai)。在线版用 Cloudflare 统计访问量，下载的文件里没有统计。
 
 | 服务 | 模型 | 每个网络地址的限额 |
 |---|---|---|
 | [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | 它的免费模型，例如 Beam 1.0、Intellect-4、Nemotron 3.5 Super、Particle-1 | 每小时有上限，Kilo 没有公布数字；在多人共用的地址上，我们约 40 次就到了 |
 | [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B，能看图 | 每分钟 2 次，每次最多 1000 字符 |
+| [Pollinations](https://pollinations.ai) | `openai-fast`（旧版文本接口，路由到 Nemotron 3.5 Lightning 30B） | 每网络每 45 秒 1 次 |
 | [JarvisClaw](https://jarvisclaw.ai/en/free-llm-api) | 只有一个入口，由它自己选开源模型，常常是小模型；别家都满了，自动才会用它 | 每分钟有上限，没有公布数字 |
+| [LLM7.io](https://llm7.io) | `default` 与 `fast` 匿名别名；作为兜底池，别家都满了才会用它 | 每日少量匿名 token 配额 |
 
 **不会产生任何费用**：没有填 key 或绑卡的地方，付费模型不会显示；免费模型一旦变成收费，就会从列表里消失。
 
@@ -80,7 +82,8 @@ curl http://localhost:4141/v1/chat/completions -H "Content-Type: application/jso
 - 额度不大，而编程工具问得很勤：修一个小错误用了 6 次。适合小任务和试用，撑不住一整天的工作。
 - Claude Code 可能会显示一个价格，那是它对不认识的模型的估算，没有人会收费。用别家模型跑 Claude Code，Anthropic 不提供支持。
 - Claude Code 运行命令前会先问你。它的自动模式靠模型判断命令是否安全，免费模型做不好这件事，所以 nokey 启动时不用自动模式。
-- 这里多一家服务：[BlockRun](https://blockrun.ai/docs) 的免费模型，它不接受网页直接访问。
+- 这里多两家免 key 服务：[BlockRun](https://blockrun.ai/docs) 和 [OpenCode Zen](https://opencode.ai/docs/zen/)（免费模型池），它们都不接受网页直接访问。
+- **可选的本地免费 Key 池（额度更大，同样免信用卡）**：有不少平台只需邮箱、GitHub 或手机号登录就能拿到永久免费 Key（OpenRouter `:free`、Groq、Google AI Studio、NVIDIA NIM、Vaaya、CLoD、Runcrate、魔搭 ModelScope、硅基流动免费模型、智谱 Flash）。运行 `npx github:Vist233/nokey keys` 查看完整列表与申请地址，用 `nokey keys set <id> <key>` 保存到本机 `~/.nokey/keys.json`（权限 `0600`）或直接设置对应环境变量即可。Key 只留在你电脑上，网页版不会碰它。
 - 只会 OpenAI Responses 格式的工具（例如 Codex）暂时接不上。
 
 ## 放一份自己的

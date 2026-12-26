@@ -22,13 +22,15 @@ That is all. It works on a phone, too.
 
 ## Why this works without a key
 
-Three services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick. Web search works the same way: [Parallel](https://parallel.ai) and, when it is full, [Exa](https://exa.ai) answer without a key. The online page counts visits with Cloudflare Web Analytics; the downloaded file has no counter.
+Five services officially answer without an account. nokey is a page that asks them directly from your browser. There is no server of ours in between, and no trick. Web search works the same way: [Parallel](https://parallel.ai) and, when it is full, [Exa](https://exa.ai) answer without a key. The online page counts visits with Cloudflare Web Analytics; the downloaded file has no counter.
 
 | Service | Models | Limit for each internet address |
 |---|---|---|
 | [Kilo Gateway](https://kilo.ai/docs/gateway/authentication) | its free models, for example Beam 1.0, Intellect-4, Nemotron 3.5 Super, Particle-1 | a number for each hour that Kilo does not name; on a shared address we reached it after about 40 |
 | [OVHcloud AI Endpoints](https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities) | Qwen3.8 27B, which also sees pictures | 2 requests a minute, 1,000 characters each |
+| [Pollinations](https://pollinations.ai) | `openai-fast` (Nemotron 3.5 Lightning 30B via its legacy text endpoint) | 1 reply every 45 seconds per network |
 | [JarvisClaw](https://jarvisclaw.ai/en/free-llm-api) | one entry that picks an open model itself, often a small one; Auto asks it only when the others are full | a number for each minute that it does not name |
+| [LLM7.io](https://llm7.io) | `default` and `fast` anonymous aliases; kept in reserve when the others are full | small daily anonymous token allowance |
 
 **It cannot cost you anything.** There is no place to enter a key or a card, and paid models are not shown. When a free model becomes paid, it disappears from the list.
 
@@ -80,7 +82,8 @@ Only programs on your computer can reach it. No account and no key here either. 
 - The allowance is small, and an agent asks often: a small repair took 6 questions. For a small task or a try, not for a day of work.
 - Claude Code may show a price. It is an estimate for a model it does not know; nobody sends a bill. Anthropic does not support Claude Code with models of others.
 - Claude Code asks you before it runs a command. Its automatic mode lets the model judge what is safe; a free model is not good enough for that, so nokey starts it without.
-- One more service answers here, [BlockRun](https://blockrun.ai/docs) with its free models; it refuses calls from web pages.
+- Two more keyless services answer here: [BlockRun](https://blockrun.ai/docs) and [OpenCode Zen](https://opencode.ai/docs/zen/) (its rotating free pool); both refuse calls from web pages.
+- **Optional local free-key pool (more quota, still no credit card):** many providers offer permanent free tiers if you sign up with email, GitHub, or phone (OpenRouter `:free`, Groq, Google AI Studio, NVIDIA NIM, Vaaya, CLoD, Runcrate, ModelScope, SiliconFlow free models, Z AI Flash). Run `npx github:Vist233/nokey keys` to see the list and signup links, then `nokey keys set <id> <key>` (saved locally in `~/.nokey/keys.json` with `0600` permissions) or export the matching env var. Keys stay on your computer and are never touched by the browser page.
 - Tools that speak only the Responses format of OpenAI, such as Codex, do not work with it yet.
 
 ## A copy of your own

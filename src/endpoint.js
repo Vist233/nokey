@@ -3,6 +3,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { providers, localOnly, readModels, autoOrder, othersFirst } from "./providers.js";
+import { loadKeyServices } from "./keypool.js";
 import { failure, listModels, ServiceError } from "./api.js";
 import { toChat, toMessage, toEvents, toError } from "./messages.js";
 
@@ -39,7 +40,7 @@ async function beginning(reader) {
   }
 }
 
-export function createEndpoint({ services = [...providers, ...localOnly], only = [], log = () => {}, patience = PATIENCE, listPatience = 15_000, retry = LIST_AGAIN } = {}) {
+export function createEndpoint({ services = [...loadKeyServices(), ...providers, ...localOnly], only = [], log = () => {}, patience = PATIENCE, listPatience = 15_000, retry = LIST_AGAIN } = {}) {
   const resting = new Map(), lists = new Map(services.map((s) => [s.id, { models: [], until: 0, coming: null }]));
   // Each service's list is asked for on its own. A question waits for lists only while no service but the reserve is known; later they are renewed behind its back.
   function renew(s) {
@@ -72,7 +73,7 @@ export function createEndpoint({ services = [...providers, ...localOnly], only =
   async function ask(model, body, left) {
     const s = services.find((x) => x.id === model.provider), silence = new AbortController(), timer = setTimeout(() => silence.abort(), patience);
     try {
-      const { max_tokens: most, ...rest } = body, r = await fetch(`${s.base}/chat/completions`, { method: "POST", signal: AbortSignal.any([left, silence.signal]), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...rest, ...(most ? { max_tokens: Math.min(most, model.output) } : {}), model: model.id }) });
+      const { max_tokens: most, ...rest } = body, r = await fetch(`${s.base}/chat/completions`, { method: "POST", signal: AbortSignal.any([left, silence.signal]), headers: { "Content-Type": "application/json", ...(s.headers || {}) }, body: JSON.stringify({ ...rest, ...(most ? { max_tokens: Math.min(most, model.output) } : {}), model: model.id }) });
       if (!r.ok) throw await failure(r);
       if (body.stream) { const reader = r.body.getReader(); return { reader, ...(await beginning(reader)) }; }
       const answer = await r.json();

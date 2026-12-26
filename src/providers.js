@@ -9,14 +9,22 @@ export const providers = [
   // `plain`: a question with tools would be longer than it takes. Its other models answer only one anonymous request a year.
   { id: "ovh", name: "OVHcloud AI Endpoints", base: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", page: "https://docs.ovhcloud.com/en/guides/public-cloud/ai-machine-learning/ai-endpoints-capabilities",
     limit: ["2 requests a minute, 1,000 characters each", "每分钟 2 次，每次最多 1000 字符"], letters: 1000, plain: true, free: (id) => id === "Qwen3.8-27B", sees: () => true, best: [/Qwen/], strong: [[/Qwen3\.8-27B/, "Qwen3.8 27B"]] },
+  // Legacy text endpoint still answers anonymously with CORS=* (1 reply every 45 s per network).
+  { id: "pollinations", name: "Pollinations", base: "https://text.pollinations.ai/openai", page: "https://pollinations.ai",
+    limit: ["1 reply every 45 seconds per network", "每网络每 45 秒 1 次"], free: (id) => id === "openai-fast", best: [/openai-fast/] },
   // One entry that picks an open model itself. It publishes no list, and asks that no key is sent at all. `reserve`: asked only when the services above are full.
   { id: "jarvisclaw", name: "JarvisClaw", base: "https://api.jarvisclaw.ai/v1", page: "https://jarvisclaw.ai/en/free-llm-api", limit: ["limited by the minute, no number published", "按分钟限量，未公布数字"], reserve: true, best: [], free: () => true,
     fixed: [{ id: "auto/free", name: "Free pool", context_length: 32_000, max_output: 4096 }] },
+  // Small daily anonymous allowance on `default` and `fast` aliases when no Authorization header is sent; kept in reserve.
+  { id: "llm7", name: "LLM7.io", base: "https://api.llm7.io/v1", page: "https://llm7.io", limit: ["small daily anonymous token allowance", "每日少量匿名 token 配额"], reserve: true, best: [/^default$/, /^fast$/], free: () => true,
+    fixed: [{ id: "default", name: "Default (free)", context_length: 32_000, max_output: 4096 }, { id: "fast", name: "Fast (free)", context_length: 32_000, max_output: 4096 }] },
 ];
-// Refuses calls from browsers, so only nokey on the person's own computer (src/endpoint.js) can use it. "9 open-weight chat models are free and need no wallet" (blockrun.ai/docs).
-// It may answer with another free model than the one asked for; the answer names the real one.
+// Refuses calls from browsers, so only nokey on the person's own computer (src/endpoint.js) can use them.
 export const localOnly = [
+  // "9 open-weight chat models are free and need no wallet" (blockrun.ai/docs). May answer with another free model than requested.
   { id: "blockrun", name: "BlockRun", base: "https://blockrun.ai/api/v1", page: "https://blockrun.ai/docs", limit: ["no number given", "没有公布数字"], free: (id, model) => model?.billing_mode === "free" && !model.pricing?.input && !model.pricing?.output, sees: (id, model) => Boolean(model?.capabilities?.vision), best: [/minimax/, /step-/, /ultra/, /super/, /inkling/] },
+  // Free rotating pool on OpenCode Zen; no CORS headers, rate-limited per IP.
+  { id: "opencode", name: "OpenCode Zen", base: "https://opencode.ai/zen/v1", page: "https://opencode.ai/docs/zen/", limit: ["free pool limited by IP", "免费池按 IP 限量"], free: (id) => /-free$|^big-pickle$/.test(id), best: [/nemotron-3\.5-super/, /deepseek/, /mimo/, /big-pickle/, /nemotron-3\.5-lightning/] },
 ];
 
 // Used until the live list has arrived, or when it cannot be loaded.

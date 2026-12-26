@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import { basename } from "node:path";
 import { createEndpoint, PORT, AUTO } from "./src/endpoint.js";
+import { defaultKeysFile, keyStatuses, loadKeyServices, removeKey, saveKey } from "./src/keypool.js";
 
 const HELP = `nokey: free AI models for the tools on your computer. No account, no key.
 
@@ -11,6 +12,9 @@ const HELP = `nokey: free AI models for the tools on your computer. No account, 
   nokey opencode            starts OpenCode with free models
   nokey PROGRAM ...         starts any program that reads OPENAI_BASE_URL or ANTHROPIC_BASE_URL
   nokey models              lists the free models
+  nokey keys                lists optional no-card free-tier providers you can add keys for
+  nokey keys set ID KEY     saves a free-tier key locally (~/.nokey/keys.json)
+  nokey keys rm ID          removes a saved key
 
   --port 5000               another port          (options come first: nokey --port 5000 claude)
   --models A,B              use only these, in this order
@@ -26,6 +30,29 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) stop("--port needs a nu
 if (["help", "--help", "-h"].includes(program)) { console.log(HELP); process.exit(); }
 function stop(text) { console.error(text); process.exit(1); }
 
+if (program === "keys") {
+  const [action, id, key] = rest, file = defaultKeysFile();
+  try {
+    if (!action) {
+      console.log(`Optional local free-key pool (no credit card required; keys stay on this computer)\nConfig file: ${file}\n`);
+      for (const s of keyStatuses()) {
+        const state = s.configured ? `${s.source} (${s.masked})` : "not set";
+        console.log(`${s.id.padEnd(13)} ${state.padEnd(22)} ${s.env.padEnd(20)} ${s.signup} | ${s.note}\n${"".padEnd(14)}${s.page}`);
+      }
+      console.log(`\nAdd a key:    nokey keys set <id> <key>   (or export its env var)\nRemove a key: nokey keys rm <id>`);
+    } else if (action === "set") {
+      if (!id || !key) stop("Usage: nokey keys set <id> <key>");
+      saveKey(id, key, file);
+      console.log(`Saved key for "${id}" in ${file}.`);
+    } else if (action === "rm" || action === "remove") {
+      if (!id) stop("Usage: nokey keys rm <id>");
+      removeKey(id, file);
+      console.log(`Removed key for "${id}" from ${file}.`);
+    } else stop("Usage: nokey keys [set <id> <key> | rm <id>]");
+  } catch (e) { stop(e.message); }
+  process.exit();
+}
+
 // What the program finds in its environment. Keys of the person stay out, so that nothing can be billed to them.
 function surroundings(address) {
   const model = { name: "Auto (free)", limit: { context: ROOM, output: OUTPUT } }, claude = {
@@ -38,7 +65,7 @@ function surroundings(address) {
   return { claude, all: { ...process.env, ...claude, OPENAI_BASE_URL: `${address}/v1`, OPENAI_API_BASE: `${address}/v1`, OPENAI_API_KEY: "nokey", OPENAI_MODEL: AUTO, OPENCODE_CONFIG_CONTENT: JSON.stringify(opencode) } };
 }
 
-let refused = 0; const answered = new Map(), quiet = Boolean(program);
+let refused = 0; const answered = new Map(), quiet = Boolean(program), keyed = loadKeyServices();
 const server = createEndpoint({ only, log: (line, model) => { if (model) answered.set(model, (answered.get(model) || 0) + 1); else refused++; if (!quiet) console.error(line); } });
 await new Promise((ready) => { server.once("error", (e) => stop(e.code === "EADDRINUSE" ? `Port ${port} is taken. Is nokey running already? Otherwise: nokey --port ${port + 1}` : e.message)); server.listen(port, "127.0.0.1", ready); });
 const address = `http://127.0.0.1:${server.address().port}`, local = address.replace("127.0.0.1", "localhost"), close = () => { server.close(); server.closeAllConnections(); };
@@ -46,7 +73,10 @@ const list = program && program !== "models" && !only.length ? [] : (await (awai
 for (const name of only) if (!list.some((m) => m.id === name || m.id.slice(m.id.indexOf("/") + 1) === name)) stop(`There is no free model "${name}". See: nokey models`);
 
 if (program === "models") { for (const m of list) if (m.id !== AUTO) console.log(`${m.id.padEnd(58)} ${m.name}`); close(); }
-else if (!program) console.log(`nokey: ${list.length - 1} free models\n\n  Chat page  ${local}\n  OpenAI     ${local}/v1\n  Anthropic  ${local}\n  Model      ${AUTO}\n  Key        any word\n\nLeave this window open. The services may keep what you ask: nothing private.`);
+else if (!program) {
+  const poolNote = keyed.length ? `  Key pool   ${keyed.map((s) => s.id).join(", ")} (+ anonymous pool)` : `  More quota run "nokey keys" to add optional free-tier keys (no card)`;
+  console.log(`nokey: ${list.length - 1} free models\n\n  Chat page  ${local}\n  OpenAI     ${local}/v1\n  Anthropic  ${local}\n  Model      ${AUTO}\n  Key        any word\n${poolNote}\n\nLeave this window open. The services may keep what you ask: nothing private.`);
+}
 else {
   console.error("nokey: free models. The services may keep what the tool sends, your code too: nothing private.");
   const { claude, all } = surroundings(address);

@@ -1,14 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { providers, readModels, autoOrder, strongModels } from "../src/providers.js";
+import { providers, localOnly, readModels, autoOrder, strongModels } from "../src/providers.js";
 import { searchFiles } from "../src/tools.js";
 
-const by = (id) => providers.find((p) => p.id === id);
+const by = (id) => [...providers, ...localOnly].find((p) => p.id === id);
 
 test("only free models are offered", () => {
   const names = (id, list) => readModels(by(id), { data: list }).map((m) => m.id);
   assert.deepEqual(names("kilo", [{ id: "a:free", isFree: true }, { id: "b:free" }, { id: "openai/gpt", isFree: false }, { id: "x/toolcall:free", isFree: true }, { id: "liquid/lfm-3-1.7b:free", isFree: true }, { id: "~r/flint-latest:free", isFree: true }, { id: "openrouter/free", isFree: true }, { id: "nvidia/nemotron-3-ultra-550b-a55b:free", isFree: true }]), ["a:free"]);
   assert.deepEqual(names("ovh", [{ id: "Qwen3.8-27B" }, { id: "Qwen3.5-397B-A17B" }]), ["Qwen3.8-27B"]);
+  assert.deepEqual(names("pollinations", [{ id: "openai-fast" }, { id: "openai-large" }]), ["openai-fast"]);
+  assert.deepEqual(names("llm7", by("llm7").fixed), ["default", "fast"]);
+  assert.deepEqual(names("opencode", [{ id: "big-pickle" }, { id: "deepseek-v4.1-flash-free" }, { id: "claude-fable-5" }]), ["big-pickle", "deepseek-v4.1-flash-free"]);
 });
 
 test("a service that takes only short questions says so", () => { const [m] = readModels(by("ovh"), { data: [{ id: "Qwen3.8-27B", context_length: 262144 }] }); assert.ok(m.room < 400); assert.equal(m.tools, false); });

@@ -12,7 +12,7 @@ const found = (text) => json(200, { jsonrpc: "2.0", id: 1, result: { content: [{
 const page1 = found(JSON.stringify({ results: [{ title: "Looms", url: "https://looms.example/a", excerpts: ["Cartwright, 1785"] }, { title: "Again", url: "https://www.looms.example/b", excerpts: ["the same site"] }] }));
 
 for (const kind of (process.env.BROWSERS || "chromium").split(",")) {
-  let browser; before(async () => { browser = await engines[kind].launch(); }); after(() => browser.close());
+  let browser; before(async () => { browser = await engines[kind].launch(kind === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {}); }); after(() => browser.close());
   // `model(body)` answers for the models, `web(host, body, url)` for everything else.
   async function open(model, web = () => json(500, {})) {
     const context = await browser.newContext({ locale: "en-US" }), page = await context.newPage(), asked = [], fetched = [], errors = []; page.on("pageerror", (e) => errors.push(String(e)));

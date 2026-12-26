@@ -16,7 +16,7 @@ const STRONG = ["Auto", "Beam 1.0", "Intellect-4", "Nemotron 3.5 Super", "Partic
 
 for (const kind of kinds) {
   let browser;
-  before(async () => { browser = await engines[kind].launch(); });
+  before(async () => { browser = await engines[kind].launch(kind === "chromium" && process.env.CHROME ? { executablePath: process.env.CHROME } : {}); });
   after(() => browser.close());
 
   // `answer(request body, host)` plays every service.

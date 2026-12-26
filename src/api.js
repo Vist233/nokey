@@ -17,7 +17,8 @@ export async function failure(response) {
 
 export async function listModels(service, options) {
   if (service.fixed) return service.fixed;
-  const response = await fetch(`${service.base}/models`, options);
+  const headers = service.headers ? { ...service.headers, ...options?.headers } : options?.headers;
+  const response = await fetch(`${service.base}/models`, headers ? { ...options, headers } : options);
   if (!response.ok) throw await failure(response);
   return response.json();
 }
