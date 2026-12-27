@@ -1,7 +1,7 @@
 import { settings } from "./store.js";
 const words = {
   tools: ["Web + code", "联网 + 代码"], toolsText: ["Searches the web, reads pages, works on your files, runs code and makes files. What is searched goes to Parallel or Exa.", "搜索网页、读网页、处理你的文件、运行代码、生成文件。搜索的内容会发给 Parallel 或 Exa。"],
-  newChat: ["New question", "新问题"], services: ["Free services", "免费服务"], settings: ["Settings", "设置"], hello: ["Just ask.", "直接问。"], more: ["And then?", "接着问"],
+  newChat: ["New question", "新问题"], services: ["Free services", "免费服务"], settings: ["Settings", "设置"], deploy: ["Run locally ↗", "本地部署 ↗"], deployUrl: ["https://github.com/Vist233/nokey#one-command-for-your-own-computer", "https://github.com/Vist233/nokey/blob/main/README.zh-CN.md#%E4%B8%80%E6%9D%A1%E5%91%BD%E4%BB%A4%E5%9C%A8%E8%87%AA%E5%B7%B1%E7%94%B5%E8%84%91%E4%B8%8A%E7%94%A8"], hello: ["Just ask.", "直接问。"], more: ["And then?", "接着问"],
   privacy: ["Free, no account. The services may keep and train on what you send: nothing private.", "免费，不用注册。服务方可能保存内容并用于训练，别发隐私。"],
   message: ["Question", "问题"], send: ["Send", "发送"], stop: ["Stop", "停止"], attach: ["Attach a picture or text file", "添加图片或文本文件"], auto: ["Auto", "自动"],
   autoText: ["the best free model that answers now", "当前能用的最好的免费模型"], compare: ["Compare", "对比"], compareText: ["Up to four models answer side by side", "最多四个模型并排回答"],

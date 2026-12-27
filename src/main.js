@@ -312,7 +312,7 @@ function grow() { $("input").className = measure($("input").value); $("input").s
 function start() {
   document.documentElement.lang = languageCode();
   document.documentElement.classList.toggle("dark", settings.theme ? settings.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-  say($("new"), "plus", t("newChat")); say($("settings"), "gear", t("settings")); $("side").querySelector("h2").textContent = t("menu"); say($("shade"), "close", t("close"));
+  say($("new"), "plus", t("newChat")); say($("deploy"), "terminal", t("deploy")); $("deploy").href = t("deployUrl"); say($("settings"), "gear", t("settings")); $("side").querySelector("h2").textContent = t("menu"); say($("shade"), "close", t("close"));
   say($("tools"), "tools", t("tools")); $("tools").title = t("toolsText"); $("tools").ariaPressed = String(settings.tools);
   $("attach").replaceChildren(icon("plus")); $("attach").title = $("attach").ariaLabel = t("attach"); $("input").ariaLabel = t("message");
   note(t("privacy")); drawPicks(); drawTalk(); drawSend(); loadChats();
