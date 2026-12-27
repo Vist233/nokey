@@ -158,8 +158,8 @@ for (const kind of kinds) {
 
   test(`${kind}: nothing on the empty page without a purpose`, async () => {
     const { page } = await open(() => stream({ content: "ok" }), { models: (host) => host === "api.kilo.ai" ? full() : null }); await page.locator("#picks button", { hasText: "Beam" }).waitFor();
-    const words = () => page.evaluate(() => [...document.querySelectorAll("button, #notice, h1, h2, p, a")].filter((e) => e.checkVisibility() && !e.closest("#picks")).map((e) => e.innerText.trim() || e.title)); assert.deepEqual(await words(), ["Settings", "Compare", "Attach a picture or text file", "Web + code", "Send", "Free, no account. The services may keep and train on what you send: nothing private."]);
-    await say(page, "hi"); assert.deepEqual((await words()).slice(0, 3), ["New question", "Asked before1", "Settings"]); assert.equal(await page.locator("#notice").isVisible(), false);
+    const words = () => page.evaluate(() => [...document.querySelectorAll("button, #notice, h1, h2, p, a")].filter((e) => e.checkVisibility() && !e.closest("#picks")).map((e) => e.innerText.trim() || e.title)); assert.deepEqual(await words(), ["Run locally ↗", "Settings", "Compare", "Attach a picture or text file", "Web + code", "Send", "Free, no account. The services may keep and train on what you send: nothing private."]);
+    await say(page, "hi"); assert.deepEqual((await words()).slice(0, 4), ["New question", "Asked before1", "Run locally ↗", "Settings"]); assert.equal(await page.locator("#notice").isVisible(), false);
   });
 
   test(`${kind}: Compare: up to four models, at least one, and off again`, async () => {
